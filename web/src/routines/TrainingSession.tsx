@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { PerformedSet } from "../../../shared/performedSets";
 import type { TrainingSession as Session } from "../../../shared/trainingSessions";
 import { loadActiveSession } from "./api";
 import { PerformedSetForm } from "./PerformedSetForm";
@@ -27,6 +28,12 @@ export function TrainingSession() {
 
   const session = state.status === "ready" ? state.session : null;
 
+  // HU03 · SCRUM-125: la serie confirmada por el servidor se añade a la vista sin recargar la página.
+  const addPerformedSet = (set: PerformedSet) => setState(current =>
+    current.status === "ready" && current.session
+      ? { ...current, session: { ...current.session, performedSets: [...(current.session.performedSets ?? []), set] } }
+      : current);
+
   return <main id="page-content" className="page-content routines-workspace" tabIndex={-1}>
     <header className="routine-page-heading routine-list-heading">
       <h1 ref={heading} tabIndex={-1}>Sesión de entrenamiento</h1>
@@ -51,7 +58,8 @@ export function TrainingSession() {
             {item.parameters?.restSeconds !== undefined && <p>Descanso: {item.parameters.restSeconds} s</p>}
             {item.parameters?.rir !== undefined && <p>RIR: {item.parameters.rir}</p>}
             <PerformedSetForm item={item}
-              sets={(session.performedSets ?? []).filter(set => set.itemId === item.id)} />
+              sets={(session.performedSets ?? []).filter(set => set.itemId === item.id)}
+              onSaved={addPerformedSet} />
             <RestTimer
               exerciseName={item.exerciseName}
               configuredSeconds={item.parameters?.restSeconds}
