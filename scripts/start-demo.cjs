@@ -1,7 +1,22 @@
 const { resolve } = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { copyFile, mkdir } = require('node:fs/promises');
-const { constants } = require('node:fs');
+const { mkdir, readFile, writeFile } = require('node:fs/promises');
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// Desplaza las fechas de la semilla para que la primera sesión caiga mañana
+// (UTC, como compara la web) y conserva la separación entre sesiones.
+async function seedSchedules(seedPath, targetPath, now = new Date()) {
+  const schedules = JSON.parse(await readFile(seedPath, 'utf8'));
+  const first = Math.min(...schedules.map(schedule => Date.parse(schedule.date)));
+  const tomorrow = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
+  const offset = Math.round((tomorrow - first) / DAY_MS) * DAY_MS;
+  const shifted = schedules.map(schedule => ({
+    ...schedule,
+    date: new Date(Date.parse(schedule.date) + offset).toISOString().slice(0, 10),
+  }));
+  await writeFile(targetPath, JSON.stringify(shifted, null, 2) + '\n', { flag: 'wx' });
+}
 
 // Separate persistent data: edits survive restarts without touching personal data.
 async function main() {
@@ -14,7 +29,7 @@ async function main() {
   const schedulesSeed = resolve(root, 'api/data/schedules.demo.json');
   await mkdir(resolve(root, 'api/data'), { recursive: true });
   try {
-    await copyFile(schedulesSeed, schedulesFile, constants.COPYFILE_EXCL);
+    await seedSchedules(schedulesSeed, schedulesFile);
   } catch (error) {
     if (error.code !== 'EEXIST') throw error;
   }
