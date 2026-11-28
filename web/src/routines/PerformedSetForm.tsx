@@ -2,6 +2,7 @@ import { useId, useRef, useState } from "react";
 import type { PerformedSet, PerformedSetField } from "../../../shared/performedSets";
 import type { TrainingSession } from "../../../shared/trainingSessions";
 import { recordPerformedSet } from "./api";
+import "./performed-sets.css";
 import { formatSetNumber, SET_FIELDS, SET_HINTS, validateSetDraft, type SetDraft, type SetErrors } from "./setValidation";
 
 type SessionItem = TrainingSession["routine"]["items"][number];

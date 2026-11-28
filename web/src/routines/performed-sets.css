@@ -1,0 +1,158 @@
+/* HU03 · Registro de series realizadas en la sesión de entrenamiento */
+.performed-sets {
+  margin-top: 12px;
+}
+
+.performed-sets-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+  background: var(--color-surface);
+}
+
+.performed-sets-table caption {
+  margin-bottom: 6px;
+  text-align: start;
+  font-weight: 650;
+  color: var(--color-text);
+}
+
+.performed-sets-table :is(th, td) {
+  padding: 8px 10px;
+  text-align: start;
+  vertical-align: top;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.performed-sets-table thead th {
+  font-size: 0.8125rem;
+  font-weight: 650;
+  color: var(--color-muted);
+  border-bottom-color: #9aa2ae;
+}
+
+.performed-sets-table tbody th {
+  font-weight: 650;
+}
+
+.performed-set-real {
+  font-weight: 650;
+  color: var(--color-text);
+}
+
+.training-exercises .performed-set-planned,
+.performed-set-planned {
+  color: var(--color-muted);
+  font-size: 0.8125rem;
+}
+
+/* La diferencia se indica con texto además del color para no depender solo de él. */
+.performed-set-differs {
+  background: #fff8e1;
+}
+
+.performed-set-difference {
+  display: inline-block;
+  padding: 1px 8px;
+  border: 1px solid #8a5a00;
+  border-radius: 12px;
+  color: #6b4500;
+  background: #fff3cd;
+  font-size: 0.75rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.training-exercises .performed-sets-note,
+.training-exercises .performed-sets-empty {
+  margin: 6px 0 0;
+  color: var(--color-muted);
+  font-size: 0.875rem;
+}
+
+.performed-set-form {
+  margin-top: 12px;
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-surface);
+  background: var(--color-surface);
+}
+
+.training-exercises .performed-set-form h4 {
+  margin: 0 0 12px;
+  font-size: 1rem;
+  font-weight: 650;
+  color: var(--color-text);
+}
+
+.performed-set-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 16px;
+  margin-bottom: 12px;
+}
+
+.performed-set-field {
+  min-width: 0;
+}
+
+.performed-set-field label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 0.875rem;
+  font-weight: 650;
+  color: var(--color-text);
+}
+
+.routines-workspace .performed-set-field input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: 8px 12px;
+  font: inherit;
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text);
+  background: white;
+  border: 1px solid #7b8491;
+  border-radius: var(--radius-control);
+}
+
+.routines-workspace .performed-set-field input[aria-invalid="true"] {
+  border: 2px solid var(--color-brand);
+}
+
+.training-exercises .performed-set-hint {
+  margin: 4px 0 0;
+  font-size: 0.8125rem;
+  color: var(--color-muted);
+}
+
+.training-exercises .performed-set-error {
+  margin: 4px 0 0;
+  font-size: 0.875rem;
+  font-weight: 650;
+  color: #9a0011;
+}
+
+.routines-workspace .performed-set-form button[aria-disabled="true"] {
+  cursor: progress;
+}
+
+.training-exercises .performed-set-failure {
+  margin: 12px 0 0;
+}
+
+.training-exercises .performed-set-status {
+  margin: 8px 0 0;
+  font-size: 0.875rem;
+  color: var(--color-text);
+}
+
+.training-exercises .performed-set-status:empty {
+  margin: 0;
+}
