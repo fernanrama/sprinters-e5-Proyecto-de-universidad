@@ -26,7 +26,7 @@ Usa `PERFORMED_SET_LIMITS` e `isValidSetValue` de `shared/performedSets.ts`, igu
 
 ### Errores y reintento (SCRUM-126)
 
-- **Sin conexión** (fallo de red o más de 15 s sin respuesta): «No se puede conectar con el servidor. La serie no se ha guardado; tus datos siguen en el formulario…», con botón **Reintentar**.
+- **Sin conexión** (fallo de red o más de 15 s sin respuesta): «No se puede conectar con el servidor y no se ha podido confirmar el guardado; tus datos siguen en el formulario…», con botón **Reintentar**. Antes de reenviar, el reintento consulta la sesión en el servidor: si la serie ya se guardó (se perdió solo la respuesta), la muestra y no la envía de nuevo, para no duplicarla.
 - **Error del servidor**: se muestra su mensaje seguido de «La serie no se ha guardado.». Si no hay sesión activa (404), se indica que hay que volver a Mis rutinas.
 - El aviso usa `role="alert"`. Los valores escritos se conservan y, al reintentar, el foco pasa a «Guardar serie».
 
@@ -65,5 +65,4 @@ Las pruebas crean la sesión si no existe y cuentan las series previas, así que
 ## Limitaciones conocidas
 
 - No se puede editar ni borrar una serie ya guardada.
-- Si una petición agota los 15 s pero el servidor llegó a guardarla, el reintento crearía una serie duplicada.
 - La rutina no planifica peso ni RPE: el RPE previsto es una aproximación a partir del RIR y solo aparece si la rutina tiene RIR.
