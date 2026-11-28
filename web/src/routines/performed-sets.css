@@ -156,3 +156,33 @@
 .training-exercises .performed-set-status:empty {
   margin: 0;
 }
+
+/* Las palabras cortas de cabeceras y etiquetas no se parten letra a letra. */
+.training-exercises :is(.performed-sets-table, .performed-set-field label) {
+  overflow-wrap: normal;
+}
+
+@media (max-width: 480px) {
+  .performed-sets-table {
+    font-size: 0.875rem;
+  }
+  .performed-sets-table :is(th, td) {
+    padding: 8px 6px;
+  }
+  /* Lo previsto pasa debajo del valor real para que la tabla quepa en 320 px. */
+  .training-exercises .performed-set-planned {
+    display: block;
+  }
+  .performed-set-difference {
+    margin-top: 4px;
+  }
+  .performed-set-form {
+    padding: 12px;
+  }
+  .performed-set-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .routines-workspace .performed-set-form button[type="submit"] {
+    width: 100%;
+  }
+}
