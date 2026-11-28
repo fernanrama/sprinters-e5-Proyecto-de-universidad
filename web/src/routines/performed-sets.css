@@ -186,3 +186,8 @@
     width: 100%;
   }
 }
+
+.training-exercises .performed-set-failure p {
+  margin: 0 0 12px;
+  color: #9a0011;
+}

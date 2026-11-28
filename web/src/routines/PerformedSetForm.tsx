@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from "react";
 import type { PerformedSet, PerformedSetField } from "../../../shared/performedSets";
 import type { TrainingSession } from "../../../shared/trainingSessions";
-import { recordPerformedSet } from "./api";
+import { ApiError, recordPerformedSet } from "./api";
 import "./performed-sets.css";
 import { formatSetNumber, SET_FIELDS, SET_HINTS, validateSetDraft, type SetDraft, type SetErrors } from "./setValidation";
 
@@ -9,6 +9,23 @@ type SessionItem = TrainingSession["routine"]["items"][number];
 
 const LABELS: Record<PerformedSetField, string> = { repetitions: "Repeticiones", weightKg: "Peso (kg)", rpe: "RPE" };
 const INPUT_MODES: Record<PerformedSetField, "numeric" | "decimal"> = { repetitions: "numeric", weightKg: "decimal", rpe: "decimal" };
+
+/** Tiempo máximo de espera al guardar; pasado este plazo se trata como un fallo de conexión. */
+const SAVE_TIMEOUT_MS = 15_000;
+
+// HU03 · SCRUM-126: distingue un fallo de conexión de un error devuelto por el servidor.
+function describeFailure(reason: unknown): string {
+  const offline = reason instanceof TypeError ||
+    (reason instanceof DOMException && (reason.name === "TimeoutError" || reason.name === "AbortError"));
+  if (offline) {
+    return "No se puede conectar con el servidor. La serie no se ha guardado; tus datos siguen en el formulario. " +
+      "Comprueba la conexión y pulsa «Reintentar».";
+  }
+  const message = reason instanceof Error ? reason.message : "No se pudo guardar la serie.";
+  return reason instanceof ApiError && reason.status === 404
+    ? `${message} Vuelve a Mis rutinas para iniciar una sesión.`
+    : `${message} La serie no se ha guardado.`;
+}
 
 // HU03 · SCRUM-124: formulario para registrar la serie que se acaba de hacer, bajo cada ejercicio.
 export function PerformedSetForm({ item, sets, onSaved }: {
@@ -30,6 +47,7 @@ export function PerformedSetForm({ item, sets, onSaved }: {
   const [failure, setFailure] = useState<string | null>(null);
   const savingRef = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
+  const submitRef = useRef<HTMLButtonElement>(null);
 
   const submit = async () => {
     if (savingRef.current) return;
@@ -47,13 +65,13 @@ export function PerformedSetForm({ item, sets, onSaved }: {
     setSaving(true);
     setNotice("Guardando serie…");
     try {
-      const saved = await recordPerformedSet({ itemId: item.id, ...result.values });
+      const saved = await recordPerformedSet({ itemId: item.id, ...result.values }, AbortSignal.timeout(SAVE_TIMEOUT_MS));
       onSaved(saved);
       setNotice(`Serie ${saved.setNumber} de ${item.exerciseName} guardada: ${saved.repetitions} repeticiones, ` +
         `${saved.weightKg ? `${formatSetNumber(saved.weightKg)} kg` : "peso corporal"}, RPE ${formatSetNumber(saved.rpe)}.`);
     } catch (reason) {
       setNotice("");
-      setFailure(`${reason instanceof Error ? reason.message : "No se pudo guardar la serie."} La serie no se ha guardado.`);
+      setFailure(describeFailure(reason));
     } finally {
       savingRef.current = false;
       setSaving(false);
@@ -79,10 +97,16 @@ export function PerformedSetForm({ item, sets, onSaved }: {
       </div>)}
     </div>
     {/* aria-disabled en lugar de disabled: así el botón no pierde el foco mientras se guarda. */}
-    <button type="submit" className="routine-primary" aria-disabled={saving || undefined}>
+    <button ref={submitRef} type="submit" className="routine-primary" aria-disabled={saving || undefined}>
       {saving ? "Guardando…" : "Guardar serie"}<span className="sr-only"> de {item.exerciseName}</span>
     </button>
-    {failure && <p role="alert" className="routine-feedback routine-feedback--error performed-set-failure">{failure}</p>}
+    {failure && <div className="routine-feedback routine-feedback--error performed-set-failure">
+      <p role="alert">{failure}</p>
+      {/* El reintento vuelve a enviar los valores del formulario; el foco pasa a «Guardar serie» porque este aviso desaparece. */}
+      <button type="button" className="routine-secondary" onClick={() => { submitRef.current?.focus(); void submit(); }}>
+        Reintentar<span className="sr-only"> guardar serie de {item.exerciseName}</span>
+      </button>
+    </div>}
     <p role="status" aria-live="polite" aria-atomic="true" className="performed-set-status">{notice}</p>
   </form>;
 }
