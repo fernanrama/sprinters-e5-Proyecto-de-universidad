@@ -1,7 +1,7 @@
 import { useId, useRef, useState } from "react";
 import type { PerformedSet, PerformedSetField } from "../../../shared/performedSets";
 import type { TrainingSession } from "../../../shared/trainingSessions";
-import { ApiError, recordPerformedSet } from "./api";
+import { ApiError, loadActiveSession, recordPerformedSet } from "./api";
 import "./performed-sets.css";
 import { formatSetNumber, SET_FIELDS, SET_HINTS, validateSetDraft, type SetDraft, type SetErrors } from "./setValidation";
 
@@ -14,12 +14,16 @@ const INPUT_MODES: Record<PerformedSetField, "numeric" | "decimal"> = { repetiti
 const SAVE_TIMEOUT_MS = 15_000;
 
 // HU03 · SCRUM-126: distingue un fallo de conexión de un error devuelto por el servidor.
-function describeFailure(reason: unknown): string {
-  const offline = reason instanceof TypeError ||
+function isConnectionFailure(reason: unknown) {
+  return reason instanceof TypeError ||
     (reason instanceof DOMException && (reason.name === "TimeoutError" || reason.name === "AbortError"));
-  if (offline) {
-    return "No se puede conectar con el servidor. La serie no se ha guardado; tus datos siguen en el formulario. " +
-      "Comprueba la conexión y pulsa «Reintentar».";
+}
+
+function describeFailure(reason: unknown): string {
+  if (isConnectionFailure(reason)) {
+    // Sin respuesta no se sabe si el servidor llegó a guardarla: no se afirma que no se guardó.
+    return "No se puede conectar con el servidor y no se ha podido confirmar el guardado; tus datos siguen en el formulario. " +
+      "Comprueba la conexión y pulsa «Reintentar»: antes de reenviarla se comprobará si ya se guardó.";
   }
   const message = reason instanceof Error ? reason.message : "No se pudo guardar la serie.";
   return reason instanceof ApiError && reason.status === 404
@@ -46,6 +50,8 @@ export function PerformedSetForm({ item, sets, onSaved }: {
   const [notice, setNotice] = useState("");
   const [failure, setFailure] = useState<string | null>(null);
   const savingRef = useRef(false);
+  // Tras un fallo de conexión la petición pudo llegar al servidor aunque se perdiera la respuesta.
+  const unconfirmedRef = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
   const submitRef = useRef<HTMLButtonElement>(null);
 
@@ -65,17 +71,32 @@ export function PerformedSetForm({ item, sets, onSaved }: {
     setSaving(true);
     setNotice("Guardando serie…");
     try {
+      if (unconfirmedRef.current && await recoverUnconfirmed(result.values)) return;
       const saved = await recordPerformedSet({ itemId: item.id, ...result.values }, AbortSignal.timeout(SAVE_TIMEOUT_MS));
       onSaved(saved);
       setNotice(`Serie ${saved.setNumber} de ${item.exerciseName} guardada: ${saved.repetitions} repeticiones, ` +
         `${saved.weightKg ? `${formatSetNumber(saved.weightKg)} kg` : "peso corporal"}, RPE ${formatSetNumber(saved.rpe)}.`);
     } catch (reason) {
+      unconfirmedRef.current = isConnectionFailure(reason);
       setNotice("");
       setFailure(describeFailure(reason));
     } finally {
       savingRef.current = false;
       setSaving(false);
     }
+  };
+
+  // Evita duplicados al reintentar: incorpora las series de este ejercicio que el servidor ya tiene y
+  // la vista no, y no reenvía si una de ellas coincide con los valores del formulario.
+  const recoverUnconfirmed = async (values: Pick<PerformedSet, PerformedSetField>) => {
+    const session = await loadActiveSession(AbortSignal.timeout(SAVE_TIMEOUT_MS));
+    unconfirmedRef.current = false;
+    const known = new Set(sets.map(set => set.id));
+    const missing = (session?.performedSets ?? []).filter(set => set.itemId === item.id && !known.has(set.id));
+    missing.forEach(onSaved);
+    const saved = missing.find(set => SET_FIELDS.every(field => set[field] === values[field]));
+    if (saved) setNotice(`La serie ${saved.setNumber} de ${item.exerciseName} ya se había guardado; no se ha enviado de nuevo.`);
+    return Boolean(saved);
   };
 
   return <form className="performed-set-form" noValidate autoComplete="off" aria-labelledby={`${id}-title`}
