@@ -137,7 +137,7 @@ test.describe("HU03 · Registrar una serie realizada", () => {
     await row.getByRole("button", { name: /^Guardar serie de Remo/ }).click();
 
     const alert = row.getByRole("alert");
-    await expect(alert).toContainText("No se puede conectar con el servidor. La serie no se ha guardado");
+    await expect(alert).toContainText("No se puede conectar con el servidor y no se ha podido confirmar el guardado");
     await expect(row.getByRole("rowheader", { name: String(count + 1), exact: true })).toHaveCount(0);
     await expect(row.getByRole("textbox", { name: /^RPE de Remo/ })).toHaveValue("7,5");
 
@@ -155,6 +155,33 @@ test.describe("HU03 · Registrar una serie realizada", () => {
     await expect(saved).toContainText("Peso corporal");
     await expect(saved).toContainText("7,5");
     await expect(row.getByRole("button", { name: /^Guardar serie de Remo/ })).toBeFocused();
+  });
+
+  test("si se pierde la respuesta tras guardar, reintentar no duplica la serie", async ({ page, request }) => {
+    const { item, count } = setsOf(await activeSession(request), /Sentadilla/);
+    let loseResponse = true;
+    await page.route(SETS_URL, async route => {
+      if (!loseResponse) return route.continue();
+      // El servidor guarda la serie, pero la respuesta no llega al navegador.
+      await route.fetch();
+      return route.abort("internetdisconnected");
+    });
+    await openSession(page);
+    const row = exercise(page, /Sentadilla/);
+    await row.getByRole("textbox", { name: /^Repeticiones de Sentadilla/ }).fill("6");
+    await row.getByRole("textbox", { name: "Peso (kg) de Sentadilla" }).fill("70");
+    await row.getByRole("textbox", { name: /^RPE de Sentadilla/ }).fill("9,5");
+    await row.getByRole("button", { name: /^Guardar serie de Sentadilla/ }).click();
+    await expect(row.getByRole("alert")).toContainText("no se ha podido confirmar el guardado");
+
+    loseResponse = false;
+    await row.getByRole("button", { name: /^Reintentar guardar serie de Sentadilla/ }).click();
+    await expect(row.getByRole("alert")).toHaveCount(0);
+    await expect(row.locator(".performed-set-status")).toContainText(`La serie ${count + 1} de Sentadilla ya se había guardado`);
+    await expect(row.getByRole("rowheader", { name: String(count + 1), exact: true })).toHaveCount(1);
+    await expect(row.getByRole("rowheader", { name: String(count + 2), exact: true })).toHaveCount(0);
+    const stored = ((await (await request.get("/api/sessions/active")).json()) as TrainingSession).performedSets ?? [];
+    expect(stored.filter(set => set.itemId === item.id)).toHaveLength(count + 1);
   });
 
   test("con series registradas no hay desbordamiento horizontal en 320 y 390 px", async ({ page, request }) => {
