@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { TrainingSession as Session } from "../../../shared/trainingSessions";
 import { loadActiveSession } from "./api";
+import { PerformedSetForm } from "./PerformedSetForm";
 import { RestTimer } from "./RestTimer";
 import "./routine-workspace.css";
 
@@ -24,6 +25,8 @@ export function TrainingSession() {
     return () => controller.abort();
   }, [attempt]);
 
+  const session = state.status === "ready" ? state.session : null;
+
   return <main id="page-content" className="page-content routines-workspace" tabIndex={-1}>
     <header className="routine-page-heading routine-list-heading">
       <h1 ref={heading} tabIndex={-1}>Sesión de entrenamiento</h1>
@@ -38,15 +41,17 @@ export function TrainingSession() {
         setAttempt(value => value + 1);
       }}>Volver a intentar</button>
     </div>}
-    {state.status === "ready" && (state.session ? <section aria-labelledby="training-routine">
-      <h2 id="training-routine">{state.session.routine.name}</h2>
+    {state.status === "ready" && (session ? <section aria-labelledby="training-routine">
+      <h2 id="training-routine">{session.routine.name}</h2>
       <ol className="training-exercises">
-        {state.session.routine.items.map(item => <li className="routine-saved-row" key={item.id}>
+        {session.routine.items.map(item => <li className="routine-saved-row" key={item.id}>
           <div>
             <h3>{item.exerciseName}</h3>
             <p>{item.sets} series · {item.repetitions} repeticiones</p>
             {item.parameters?.restSeconds !== undefined && <p>Descanso: {item.parameters.restSeconds} s</p>}
             {item.parameters?.rir !== undefined && <p>RIR: {item.parameters.rir}</p>}
+            <PerformedSetForm item={item}
+              sets={(session.performedSets ?? []).filter(set => set.itemId === item.id)} />
             <RestTimer
               exerciseName={item.exerciseName}
               configuredSeconds={item.parameters?.restSeconds}
