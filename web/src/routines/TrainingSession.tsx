@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
+import type { PerformedSet } from "../../../shared/performedSets";
 import type { TrainingSession as Session } from "../../../shared/trainingSessions";
 import { loadActiveSession } from "./api";
+import { PerformedSetForm } from "./PerformedSetForm";
+import { PerformedSetsTable } from "./PerformedSetsTable";
 import { RestTimer } from "./RestTimer";
 import "./routine-workspace.css";
 
@@ -24,6 +27,14 @@ export function TrainingSession() {
     return () => controller.abort();
   }, [attempt]);
 
+  const session = state.status === "ready" ? state.session : null;
+
+  // HU03 · SCRUM-125: la serie confirmada por el servidor se añade a la vista sin recargar la página.
+  const addPerformedSet = (set: PerformedSet) => setState(current =>
+    current.status === "ready" && current.session
+      ? { ...current, session: { ...current.session, performedSets: [...(current.session.performedSets ?? []), set] } }
+      : current);
+
   return <main id="page-content" className="page-content routines-workspace" tabIndex={-1}>
     <header className="routine-page-heading routine-list-heading">
       <h1 ref={heading} tabIndex={-1}>Sesión de entrenamiento</h1>
@@ -38,21 +49,26 @@ export function TrainingSession() {
         setAttempt(value => value + 1);
       }}>Volver a intentar</button>
     </div>}
-    {state.status === "ready" && (state.session ? <section aria-labelledby="training-routine">
-      <h2 id="training-routine">{state.session.routine.name}</h2>
+    {state.status === "ready" && (session ? <section aria-labelledby="training-routine">
+      <h2 id="training-routine">{session.routine.name}</h2>
       <ol className="training-exercises">
-        {state.session.routine.items.map(item => <li className="routine-saved-row" key={item.id}>
-          <div>
-            <h3>{item.exerciseName}</h3>
-            <p>{item.sets} series · {item.repetitions} repeticiones</p>
-            {item.parameters?.restSeconds !== undefined && <p>Descanso: {item.parameters.restSeconds} s</p>}
-            {item.parameters?.rir !== undefined && <p>RIR: {item.parameters.rir}</p>}
-            <RestTimer
-              exerciseName={item.exerciseName}
-              configuredSeconds={item.parameters?.restSeconds}
-            />
-          </div>
-        </li>)}
+        {session.routine.items.map(item => {
+          const sets = (session.performedSets ?? []).filter(set => set.itemId === item.id);
+          return <li className="routine-saved-row" key={item.id}>
+            <div>
+              <h3>{item.exerciseName}</h3>
+              <p>{item.sets} series · {item.repetitions} repeticiones</p>
+              {item.parameters?.restSeconds !== undefined && <p>Descanso: {item.parameters.restSeconds} s</p>}
+              {item.parameters?.rir !== undefined && <p>RIR: {item.parameters.rir}</p>}
+              <PerformedSetsTable item={item} sets={sets} />
+              <PerformedSetForm item={item} sets={sets} onSaved={addPerformedSet} />
+              <RestTimer
+                exerciseName={item.exerciseName}
+                configuredSeconds={item.parameters?.restSeconds}
+              />
+            </div>
+          </li>;
+        })}
       </ol>
     </section> : <p className="routine-state">No hay ninguna sesión en curso.</p>)}
   </main>;

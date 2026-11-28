@@ -1,6 +1,7 @@
 import { isRoutine, isRoutineSchedule, type Routine, type RoutineUpdate, type RoutineSchedule } from "../../../shared/routines";
 import { isExercise, type Exercise } from "../../../shared/exercises";
 import { isTrainingSession, type TrainingSession } from "../../../shared/trainingSessions";
+import { isPerformedSet, type PerformedSet, type PerformedSetInput } from "../../../shared/performedSets";
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
@@ -95,5 +96,19 @@ export async function startTrainingSession(routineId: string, signal: AbortSigna
     signal,
   });
   if (!isTrainingSession(result)) throw new Error("No se pudo confirmar el inicio de la sesión.");
+  return result;
+}
+
+// HU03 · SCRUM-125: registrar una serie realizada en la sesión activa.
+export async function recordPerformedSet(input: PerformedSetInput, signal?: AbortSignal): Promise<PerformedSet> {
+  const result = await request("/sessions/active/sets", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+    signal,
+  });
+  if (!isPerformedSet(result) || result.itemId !== input.itemId) {
+    throw new Error("No se pudo confirmar el guardado de la serie. Recarga la sesión para comprobarlo.");
+  }
   return result;
 }
