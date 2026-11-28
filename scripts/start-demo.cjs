@@ -28,8 +28,11 @@ async function main() {
     scheduleFile: pathToFileURL(schedulesFile),
     trainingSessionFile: pathToFileURL(resolve(root, 'api/data/training-session.demo.local.json')),
   });
-  const server = app.listen(3108, '127.0.0.1', () => {
-    console.log('Demo Healthy Life: http://127.0.0.1:3108');
+  // Render y otras plataformas asignan PORT y necesitan escuchar en todas las interfaces.
+  const port = Number(process.env.PORT) || 3108;
+  const host = process.env.HOST || '127.0.0.1';
+  const server = app.listen(port, host, () => {
+    console.log(`Demo Healthy Life: http://${host}:${port}`);
     console.log('La demo guarda las rutinas, programaciones y sesión activa en archivos *.demo.local.json de api/data.');
     console.log('Las rutinas personales permanecen en su archivo habitual.');
   });
