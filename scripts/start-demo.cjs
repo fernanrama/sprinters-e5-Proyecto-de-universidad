@@ -42,6 +42,8 @@ async function main() {
     routinesSeed,
     scheduleFile: pathToFileURL(schedulesFile),
     trainingSessionFile: pathToFileURL(resolve(root, 'api/data/training-session.demo.local.json')),
+    // Render publica el commit desplegado en RENDER_GIT_COMMIT.
+    version: process.env.RENDER_GIT_COMMIT,
   });
   // Render y otras plataformas asignan PORT y necesitan escuchar en todas las interfaces.
   const port = Number(process.env.PORT) || 3108;
