@@ -196,6 +196,7 @@ La API lee el archivo en cada petición. No subir al repositorio las modificacio
 | GET | `/exercises` | Lista de ejercicios; `[]` si está vacía. |
 | GET | `/sessions/active` | Sesión en curso con sus series realizadas, o `null`. |
 | POST | `/sessions/active/sets` | Registra una serie realizada (repeticiones, peso, RPE). Ver [HU03](docs/HU03.md). |
+| PUT | `/sessions/active/sets/:setId` | Corrige una serie registrada; el valor nuevo sustituye al anterior. Ver [HU14](docs/HU14.md). |
 
 Estas rutas también están disponibles bajo el prefijo `/api`.
 
