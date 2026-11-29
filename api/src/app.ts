@@ -4,10 +4,12 @@ import compression from "compression";
 import { createRoutineStore, createScheduleStore, RoutineError, isRoutineCreate, isRoutineUpdate } from "./routines.js";
 import { createTrainingSessionStore } from "./trainingSessions.js";
 import { isExercise } from "../../shared/exercises.js";
-import { isPerformedSetInput } from "../../shared/performedSets.js";
+import { isPerformedSetCorrection, isPerformedSetInput } from "../../shared/performedSets.js";
 import type { Exercise } from "../../shared/exercises.js";
 export type { Exercise } from "../../shared/exercises.js";
 export { isExercise } from "../../shared/exercises.js";
+
+const INVALID_SET_MESSAGE = "Revisa la serie: repeticiones de 1 a 100, peso de 0 a 500 kg (en pasos de 0,5) y RPE de 1 a 10 (en pasos de 0,5).";
 
 export function createApp(options: {
   catalogFile?: URL;
@@ -167,11 +169,21 @@ export function createApp(options: {
   // HU03 · SCRUM-123: registrar una serie realizada en la sesión activa.
   router.post("/sessions/active/sets", async (request, response) => {
     if (!isPerformedSetInput(request.body)) {
-      throw new RoutineError(400, "Revisa la serie: repeticiones de 1 a 100, peso de 0 a 500 kg (en pasos de 0,5) y RPE de 1 a 10 (en pasos de 0,5).");
+      throw new RoutineError(400, INVALID_SET_MESSAGE);
     }
     const { itemId, repetitions, weightKg, rpe } = request.body;
     const set = await trainingSessions.recordSet({ itemId, repetitions, weightKg, rpe });
     response.set("Cache-Control", "no-store").status(201).json(set);
+  });
+
+  // HU14 · SCRUM-57: corregir una serie registrada por error. PUT es idempotente: reintentar no duplica.
+  router.put("/sessions/active/sets/:setId", async (request, response) => {
+    if (!isPerformedSetCorrection(request.body)) {
+      throw new RoutineError(400, INVALID_SET_MESSAGE);
+    }
+    const { repetitions, weightKg, rpe } = request.body;
+    const set = await trainingSessions.correctSet(request.params.setId, { repetitions, weightKg, rpe });
+    response.set("Cache-Control", "no-store").json(set);
   });
 
   app.use("/api", router);

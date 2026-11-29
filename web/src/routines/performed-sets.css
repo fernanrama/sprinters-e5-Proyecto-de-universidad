@@ -191,3 +191,78 @@
   margin: 0 0 12px;
   color: #9a0011;
 }
+
+/* HU14 · Corrección de una serie registrada */
+.performed-sets-table .performed-set-row-actions {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.routines-workspace .performed-set-correct {
+  min-height: 44px;
+  padding: 6px 12px;
+  font-size: 0.875rem;
+}
+
+.performed-set-corrected {
+  display: inline-block;
+  margin-inline-end: 8px;
+  padding: 1px 8px;
+  border: 1px solid #1f5f8b;
+  border-radius: 12px;
+  color: #174a6d;
+  background: #e8f2fa;
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+
+.performed-sets-table .performed-set-edit-row > td {
+  padding: 0 0 12px;
+  background: transparent;
+}
+
+.performed-set-edit {
+  margin-top: 0;
+  border-color: #1f5f8b;
+}
+
+.performed-set-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Clase propia (no performed-set-status) para no confundirse con el aviso del formulario de registro. */
+.training-exercises .performed-set-correction-status {
+  margin: 8px 0 0;
+  font-size: 0.875rem;
+  color: var(--color-text);
+}
+
+.training-exercises .performed-set-correction-status:empty {
+  margin: 0;
+}
+
+.performed-set-mobile-actions {
+  display: none;
+}
+
+@media (max-width: 480px) {
+  /* En móvil la columna de acciones no cabe: los botones pasan a una fila bajo la tabla.
+     Solo se ocultan celdas; la tabla conserva su semántica (WebKit la pierde si cambia su display). */
+  .performed-sets-table :is(thead th:last-child, .performed-set-row-actions) {
+    display: none;
+  }
+  .performed-set-mobile-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .performed-set-mobile-actions .performed-set-corrected {
+    margin: 0 0 0 8px;
+  }
+  .performed-set-actions > button {
+    flex: 1 1 auto;
+  }
+}
