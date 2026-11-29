@@ -1,7 +1,7 @@
 import { isRoutine, isRoutineSchedule, type Routine, type RoutineUpdate, type RoutineSchedule } from "../../../shared/routines";
 import { isExercise, type Exercise } from "../../../shared/exercises";
 import { isTrainingSession, type TrainingSession } from "../../../shared/trainingSessions";
-import { isPerformedSet, type PerformedSet, type PerformedSetInput } from "../../../shared/performedSets";
+import { isPerformedSet, type PerformedSet, type PerformedSetCorrection, type PerformedSetInput } from "../../../shared/performedSets";
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
@@ -109,6 +109,20 @@ export async function recordPerformedSet(input: PerformedSetInput, signal?: Abor
   });
   if (!isPerformedSet(result) || result.itemId !== input.itemId) {
     throw new Error("No se pudo confirmar el guardado de la serie. Recarga la sesión para comprobarlo.");
+  }
+  return result;
+}
+
+// HU14 · SCRUM-57: corrige una serie ya registrada. PUT es idempotente, así que reintentar es seguro.
+export async function correctPerformedSet(setId: string, correction: PerformedSetCorrection, signal?: AbortSignal): Promise<PerformedSet> {
+  const result = await request(`/sessions/active/sets/${encodeURIComponent(setId)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(correction),
+    signal,
+  });
+  if (!isPerformedSet(result) || result.id !== setId) {
+    throw new Error("No se pudo confirmar la corrección de la serie. Recarga la sesión para comprobarlo.");
   }
   return result;
 }
