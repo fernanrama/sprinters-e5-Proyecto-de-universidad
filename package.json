@@ -21,6 +21,7 @@
     "demo": "npm run build && node scripts/start-demo.cjs",
     "test:e2e": "tsc --project tests/tsconfig.json && npm run build && playwright test",
     "test:cross-browser": "tsc --project tests/tsconfig.json && npm run build && playwright test --config playwright.cross-browser.config.ts",
+    "test:smoke": "tsc --project tests/tsconfig.json && playwright test --config playwright.smoke.config.ts",
     "measure:media": "npm run build && node scripts/measure-media.cjs",
     "test:zoom": "npm run build && node scripts/check-browser-zoom.cjs"
   },
