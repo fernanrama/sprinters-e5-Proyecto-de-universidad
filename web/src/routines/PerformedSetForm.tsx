@@ -1,22 +1,14 @@
 import { useId, useRef, useState } from "react";
 import type { PerformedSet, PerformedSetField } from "../../../shared/performedSets";
 import type { TrainingSession } from "../../../shared/trainingSessions";
-import { ApiError, loadActiveSession, recordPerformedSet } from "./api";
+import { ApiError, isConnectionFailure, loadActiveSession, recordPerformedSet, SET_SAVE_TIMEOUT_MS } from "./api";
 import "./performed-sets.css";
 import { SetFields } from "./SetFields";
 import { formatSetNumber, SET_FIELDS, validateSetDraft, type SetDraft, type SetErrors } from "./setValidation";
 
 type SessionItem = TrainingSession["routine"]["items"][number];
 
-/** Tiempo máximo de espera al guardar; pasado este plazo se trata como un fallo de conexión. */
-const SAVE_TIMEOUT_MS = 15_000;
-
 // HU03 · SCRUM-126: distingue un fallo de conexión de un error devuelto por el servidor.
-function isConnectionFailure(reason: unknown) {
-  return reason instanceof TypeError ||
-    (reason instanceof DOMException && (reason.name === "TimeoutError" || reason.name === "AbortError"));
-}
-
 function describeFailure(reason: unknown): string {
   if (isConnectionFailure(reason)) {
     // Sin respuesta no se sabe si el servidor llegó a guardarla: no se afirma que no se guardó.
@@ -70,7 +62,7 @@ export function PerformedSetForm({ item, sets, onSaved }: {
     setNotice("Guardando serie…");
     try {
       if (unconfirmedRef.current && await recoverUnconfirmed(result.values)) return;
-      const saved = await recordPerformedSet({ itemId: item.id, ...result.values }, AbortSignal.timeout(SAVE_TIMEOUT_MS));
+      const saved = await recordPerformedSet({ itemId: item.id, ...result.values }, AbortSignal.timeout(SET_SAVE_TIMEOUT_MS));
       onSaved(saved);
       setNotice(`Serie ${saved.setNumber} de ${item.exerciseName} guardada: ${saved.repetitions} repeticiones, ` +
         `${saved.weightKg ? `${formatSetNumber(saved.weightKg)} kg` : "peso corporal"}, RPE ${formatSetNumber(saved.rpe)}.`);
@@ -87,7 +79,7 @@ export function PerformedSetForm({ item, sets, onSaved }: {
   // Evita duplicados al reintentar: incorpora las series de este ejercicio que el servidor ya tiene y
   // la vista no, y no reenvía si una de ellas coincide con los valores del formulario.
   const recoverUnconfirmed = async (values: Pick<PerformedSet, PerformedSetField>) => {
-    const session = await loadActiveSession(AbortSignal.timeout(SAVE_TIMEOUT_MS));
+    const session = await loadActiveSession(AbortSignal.timeout(SET_SAVE_TIMEOUT_MS));
     unconfirmedRef.current = false;
     const known = new Set(sets.map(set => set.id));
     const missing = (session?.performedSets ?? []).filter(set => set.itemId === item.id && !known.has(set.id));

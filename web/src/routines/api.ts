@@ -7,6 +7,15 @@ export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
 
+/** Tiempo máximo de espera al guardar una serie; pasado este plazo se trata como un fallo de conexión. */
+export const SET_SAVE_TIMEOUT_MS = 15_000;
+
+/** Fallo de red o tiempo agotado: el servidor no respondió, así que no se sabe si llegó a guardar. */
+export function isConnectionFailure(reason: unknown) {
+  return reason instanceof TypeError ||
+    (reason instanceof DOMException && (reason.name === "TimeoutError" || reason.name === "AbortError"));
+}
+
 export async function request(path: string, options?: RequestInit): Promise<unknown> {
   const response = await fetch(`/api${path}`, { cache: "no-store", ...options });
   const text = await response.text();
