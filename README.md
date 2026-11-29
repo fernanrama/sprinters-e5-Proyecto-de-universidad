@@ -131,7 +131,7 @@ Abrir **http://127.0.0.1:3108/#/rutinas**. Mantener la terminal abierta; **Ctrl+
 
 La demo incluye cuerpo completo (8 ejercicios), torso (6), piernas y glúteos (7), empuje (5), tracción (5) y una sesión sin material (5). Todas tienen series, repeticiones, descanso y RIR.
 
-En el primer arranque, `api/data/routines.demo.json` y `api/data/schedules.demo.json` se copian a sus respectivos archivos locales, ignorados por Git. Las modificaciones sobreviven a recargas y reinicios; no se vuelve a aplicar la semilla si existe el archivo local. Las programaciones de demostración apuntan a rutinas disponibles en la demo. Los archivos de la demo son independientes de los que usa `npm start` en el puerto 3001.
+En el primer arranque, `api/data/routines.demo.json` y `api/data/schedules.demo.json` se copian a sus respectivos archivos locales, ignorados por Git. Las fechas de las programaciones se desplazan para que la primera sesión caiga al día siguiente del arranque y se mantiene un día entre sesiones. Las modificaciones sobreviven a recargas y reinicios; no se vuelve a aplicar la semilla si existe el archivo local. Las programaciones de demostración apuntan a rutinas disponibles en la demo. Los archivos de la demo son independientes de los que usa `npm start` en el puerto 3001.
 
 ### Pruebas de navegador
 
@@ -154,7 +154,11 @@ npm start
 
 Abrir **http://127.0.0.1:3001**.
 
-Este procedimiento permite ejecutar la aplicación compilada en el ordenador local; no configura un despliegue en Internet.
+Este procedimiento permite ejecutar la aplicación compilada en el ordenador local.
+
+### Demo publicada
+
+La demo está en **https://sprinters-e5-demo.onrender.com** y se actualiza sola con cada integración en `main`. Flujo, comprobaciones y decisiones en [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md). Para comprobarla: `npm run test:smoke`.
 
 ## Comprobación del funcionamiento
 

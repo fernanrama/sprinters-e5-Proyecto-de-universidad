@@ -142,3 +142,17 @@ test("ejercicio con tags inválidos (no array o elementos no string) da 500 cont
   assert.equal(response.status, 500);
   assert.deepEqual(await response.json(), { error: "No se pudo cargar el catálogo." });
 });
+
+test("health indica la versión desplegada o local si no se conoce", async (t) => {
+  const local = createApp().listen(0, "127.0.0.1");
+  const deployed = createApp({ version: "abc1234" }).listen(0, "127.0.0.1");
+  await Promise.all([once(local, "listening"), once(deployed, "listening")]);
+  t.after(() => { local.close(); deployed.close(); });
+  const read = async (server: typeof local) => {
+    const address = server.address();
+    assert(address && typeof address !== "string");
+    return (await fetch(`http://127.0.0.1:${address.port}/api/health`)).json();
+  };
+  assert.deepEqual(await read(local), { status: "ok", service: "sprinters-e5-api", version: "local" });
+  assert.equal((await read(deployed)).version, "abc1234");
+});
