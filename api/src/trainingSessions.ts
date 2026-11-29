@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { PerformedSet, PerformedSetInput } from "../../shared/performedSets.js";
+import type { PerformedSet, PerformedSetCorrection, PerformedSetInput } from "../../shared/performedSets.js";
 import { isTrainingSession, type TrainingSession } from "../../shared/trainingSessions.js";
 import { runFileTransaction, writeJsonAtomically } from "./jsonStorage.js";
 import { RoutineError } from "./routines.js";
@@ -64,5 +64,29 @@ export function createTrainingSessionStore(file: URL) {
     });
   }
 
-  return { read, start, recordSet };
+  // HU14 · SCRUM-57: el valor corregido sustituye al anterior; se conservan id, ejercicio, número y fecha de registro.
+  function correctSet(setId: string, correction: PerformedSetCorrection) {
+    return runFileTransaction(path, async () => {
+      const active = await read();
+      if (!active) throw new RoutineError(404, "No hay ninguna sesión en curso.");
+      const performedSets = active.performedSets ?? [];
+      const current = performedSets.find(set => set.id === setId);
+      if (!current) throw new RoutineError(404, "La serie no existe en la sesión en curso.");
+
+      const corrected: PerformedSet = {
+        ...current,
+        repetitions: correction.repetitions,
+        weightKg: correction.weightKg,
+        rpe: correction.rpe,
+        correctedAt: new Date().toISOString(),
+      };
+      await writeJsonAtomically(path, {
+        ...active,
+        performedSets: performedSets.map(set => set.id === setId ? corrected : set),
+      });
+      return corrected;
+    });
+  }
+
+  return { read, start, recordSet, correctSet };
 }
