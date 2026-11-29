@@ -11,6 +11,8 @@ export type PerformedSet = {
   weightKg: number;
   rpe: number;
   recordedAt: string;
+  /** HU14: fecha de la última corrección; solo existe si la serie se ha corregido. */
+  correctedAt?: string;
 };
 
 /** Datos que envía el cliente para registrar una serie. */
@@ -58,8 +60,9 @@ export function isPerformedSetInput(value: unknown): value is PerformedSetInput 
 
 export function isPerformedSet(value: unknown): value is PerformedSet {
   if (!isPerformedSetInput(value)) return false;
-  const { id, setNumber, recordedAt } = value as Record<string, unknown>;
+  const { id, setNumber, recordedAt, correctedAt } = value as Record<string, unknown>;
   return typeof id === "string" && !!id.trim() &&
     Number.isSafeInteger(setNumber) && (setNumber as number) >= 1 &&
-    typeof recordedAt === "string" && Number.isFinite(Date.parse(recordedAt));
+    typeof recordedAt === "string" && Number.isFinite(Date.parse(recordedAt)) &&
+    (correctedAt === undefined || (typeof correctedAt === "string" && Number.isFinite(Date.parse(correctedAt))));
 }
