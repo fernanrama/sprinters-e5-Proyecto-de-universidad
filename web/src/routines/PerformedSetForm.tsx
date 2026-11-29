@@ -3,12 +3,10 @@ import type { PerformedSet, PerformedSetField } from "../../../shared/performedS
 import type { TrainingSession } from "../../../shared/trainingSessions";
 import { ApiError, loadActiveSession, recordPerformedSet } from "./api";
 import "./performed-sets.css";
-import { formatSetNumber, SET_FIELDS, SET_HINTS, validateSetDraft, type SetDraft, type SetErrors } from "./setValidation";
+import { SetFields } from "./SetFields";
+import { formatSetNumber, SET_FIELDS, validateSetDraft, type SetDraft, type SetErrors } from "./setValidation";
 
 type SessionItem = TrainingSession["routine"]["items"][number];
-
-const LABELS: Record<PerformedSetField, string> = { repetitions: "Repeticiones", weightKg: "Peso (kg)", rpe: "RPE" };
-const INPUT_MODES: Record<PerformedSetField, "numeric" | "decimal"> = { repetitions: "numeric", weightKg: "decimal", rpe: "decimal" };
 
 /** Tiempo máximo de espera al guardar; pasado este plazo se trata como un fallo de conexión. */
 const SAVE_TIMEOUT_MS = 15_000;
@@ -102,21 +100,11 @@ export function PerformedSetForm({ item, sets, onSaved }: {
   return <form className="performed-set-form" noValidate autoComplete="off" aria-labelledby={`${id}-title`}
     ref={formRef} aria-busy={saving || undefined} onSubmit={event => { event.preventDefault(); void submit(); }}>
     <h4 id={`${id}-title`}>Registrar serie {sets.length + 1}</h4>
-    <div className="performed-set-fields">
-      {SET_FIELDS.map(field => <div className="performed-set-field" key={field}>
-        <label htmlFor={`${id}-${field}`}>{LABELS[field]}<span className="sr-only"> de {item.exerciseName}</span></label>
-        <input id={`${id}-${field}`} name={field} type="text" inputMode={INPUT_MODES[field]} value={draft[field]}
-          aria-invalid={errors[field] ? true : undefined}
-          aria-describedby={errors[field] ? `${id}-${field}-error ${id}-${field}-hint` : `${id}-${field}-hint`}
-          onChange={event => {
-            const value = event.target.value;
-            setDraft(current => ({ ...current, [field]: value }));
-            setErrors(current => ({ ...current, [field]: undefined }));
-          }} />
-        <p id={`${id}-${field}-hint`} className="performed-set-hint">{SET_HINTS[field]}</p>
-        {errors[field] && <p id={`${id}-${field}-error`} className="performed-set-error">{errors[field]}</p>}
-      </div>)}
-    </div>
+    <SetFields idPrefix={id} labelSuffix={`de ${item.exerciseName}`} draft={draft} errors={errors}
+      onChange={(field, value) => {
+        setDraft(current => ({ ...current, [field]: value }));
+        setErrors(current => ({ ...current, [field]: undefined }));
+      }} />
     {/* aria-disabled en lugar de disabled: así el botón no pierde el foco mientras se guarda. */}
     <button ref={submitRef} type="submit" className="routine-primary" aria-disabled={saving || undefined}>
       {saving ? "Guardando…" : "Guardar serie"}<span className="sr-only"> de {item.exerciseName}</span>
