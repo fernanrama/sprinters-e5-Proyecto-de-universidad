@@ -154,7 +154,11 @@ npm start
 
 Abrir **http://127.0.0.1:3001**.
 
-Este procedimiento permite ejecutar la aplicación compilada en el ordenador local; no configura un despliegue en Internet.
+Este procedimiento permite ejecutar la aplicación compilada en el ordenador local.
+
+### Demo publicada
+
+La demo está en **https://sprinters-e5-demo.onrender.com** y se actualiza sola con cada integración en `main`. Flujo, comprobaciones y decisiones en [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md). Para comprobarla: `npm run test:smoke`.
 
 ## Comprobación del funcionamiento
 
