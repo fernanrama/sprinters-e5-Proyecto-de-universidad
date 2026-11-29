@@ -129,4 +129,57 @@ test.describe("HU14 · Corregir una serie registrada", () => {
     expect(requests).toBe(0);
     expect((await storedSet(request, wrong.id)).set).toMatchObject({ repetitions: 80, weightKg: 6, rpe: 8 });
   });
+
+  test("avisa si falla la conexión al corregir y el reintento guarda sin duplicar", async ({ page, request }) => {
+    const wrong = await wrongSet(request, /Remo/);
+    const { total } = await storedSet(request, wrong.id);
+    const n = wrong.setNumber;
+    let mode: "lose-response" | "pass" = "lose-response";
+    await page.route(CORRECT_URL, async route => {
+      if (route.request().method() !== "PUT" || mode === "pass") return route.continue();
+      // El servidor guarda la corrección, pero la respuesta no llega al navegador.
+      await route.fetch();
+      return route.abort("internetdisconnected");
+    });
+    await openSession(page);
+    const row = exercise(page, /Remo/);
+    await row.getByRole("button", { name: `Corregir serie ${n} de Remo con mancuerna` }).click();
+    const form = row.getByRole("form", { name: `Corregir serie ${n}` });
+    await form.getByRole("textbox", { name: `Repeticiones de la serie ${n} de Remo con mancuerna` }).fill("12");
+    await form.getByRole("textbox", { name: `Peso (kg) de la serie ${n} de Remo con mancuerna` }).fill("20");
+    await form.getByRole("button", { name: /^Guardar corrección/ }).click();
+
+    await expect(form.getByRole("alert")).toContainText("No se puede conectar con el servidor y no se ha podido confirmar la corrección");
+    await expect(form.getByRole("textbox", { name: `Peso (kg) de la serie ${n} de Remo con mancuerna` })).toHaveValue("20");
+
+    mode = "pass";
+    await form.getByRole("button", { name: /^Reintentar corrección/ }).click();
+    await expect(form).toHaveCount(0);
+    const setRow = row.getByRole("row").filter({ has: page.getByRole("rowheader", { name: String(n), exact: true }) });
+    await expect(setRow).toContainText("12 (previstas 12)");
+    await expect(setRow).toContainText("20 kg");
+    const stored = await storedSet(request, wrong.id);
+    expect(stored.total).toBe(total);
+    expect(stored.set).toMatchObject({ repetitions: 12, weightKg: 20, rpe: 8 });
+  });
+
+  test("en móvil los botones de corrección quedan bajo la tabla y no hay desbordamiento", async ({ page, request }) => {
+    const wrong = await wrongSet(request, /Sentadilla/);
+    const n = wrong.setNumber;
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      await openSession(page);
+      const row = exercise(page, /Sentadilla/);
+      const open = row.getByRole("button", { name: `Corregir serie ${n} de Sentadilla` });
+      await expect(open).toBeVisible();
+      await expect(open).toHaveCount(1);
+      expect((await open.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await open.click();
+      await expect(row.getByRole("form", { name: `Corregir serie ${n}` })).toBeVisible();
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      expect(overflow, `sin scroll horizontal a ${width} px`).toBeLessThanOrEqual(0);
+      await page.keyboard.press("Escape");
+      await expect(open).toBeFocused();
+    }
+  });
 });
