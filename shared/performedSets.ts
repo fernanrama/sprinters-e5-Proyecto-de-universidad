@@ -40,12 +40,20 @@ function record(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-export function isPerformedSetInput(value: unknown): value is PerformedSetInput {
+/** HU14 · SCRUM-57: nuevos valores de una serie ya registrada. El ejercicio y el número no cambian. */
+export type PerformedSetCorrection = Pick<PerformedSet, PerformedSetField>;
+
+export function isPerformedSetCorrection(value: unknown): value is PerformedSetCorrection {
   return record(value) &&
-    typeof value.itemId === "string" && !!value.itemId.trim() &&
     isValidSetValue("repetitions", value.repetitions) &&
     isValidSetValue("weightKg", value.weightKg) &&
     isValidSetValue("rpe", value.rpe);
+}
+
+export function isPerformedSetInput(value: unknown): value is PerformedSetInput {
+  if (!isPerformedSetCorrection(value)) return false;
+  const { itemId } = value as Record<string, unknown>;
+  return typeof itemId === "string" && !!itemId.trim();
 }
 
 export function isPerformedSet(value: unknown): value is PerformedSet {
