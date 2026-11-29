@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isPerformedSet, isPerformedSetInput, isValidSetValue } from "../../shared/performedSets.js";
+import { isPerformedSet, isPerformedSetCorrection, isPerformedSetInput, isValidSetValue } from "../../shared/performedSets.js";
 import { isTrainingSession } from "../../shared/trainingSessions.js";
 
 const input = { itemId: "item-1", repetitions: 8, weightKg: 62.5, rpe: 8.5 };
@@ -45,4 +45,21 @@ test("HU03: las sesiones guardadas antes de HU03 siguen siendo válidas", () => 
   assert.equal(isTrainingSession({ ...session, performedSets: [{ ...set, itemId: "otro" }] }), false);
   assert.equal(isTrainingSession({ ...session, performedSets: [set, set] }), false, "ids duplicados");
   assert.equal(isTrainingSession({ ...session, performedSets: {} }), false);
+});
+
+test("HU14: la corrección solo admite repeticiones, peso y RPE válidos", () => {
+  const correction = { repetitions: 10, weightKg: 60, rpe: 8 };
+  assert.equal(isPerformedSetCorrection(correction), true);
+  assert.equal(isPerformedSetCorrection({ ...correction, weightKg: 0 }), true);
+  for (const value of [{}, null, { ...correction, repetitions: 0 }, { ...correction, weightKg: -1 },
+    { ...correction, rpe: 10.5 }, { ...correction, weightKg: 60.3 }, { ...correction, rpe: "8" }]) {
+    assert.equal(isPerformedSetCorrection(value), false, JSON.stringify(value));
+  }
+});
+
+test("HU14: una serie corregida conserva su fecha de corrección válida", () => {
+  const set = { ...input, id: "set-1", setNumber: 1, recordedAt: "2026-11-28T18:00:00.000Z" };
+  assert.equal(isPerformedSet({ ...set, correctedAt: "2026-11-28T18:05:00.000Z" }), true);
+  assert.equal(isPerformedSet({ ...set, correctedAt: "nunca" }), false);
+  assert.equal(isPerformedSet({ ...set, correctedAt: 5 }), false);
 });
