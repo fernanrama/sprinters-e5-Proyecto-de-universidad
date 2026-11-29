@@ -37,8 +37,9 @@ test("Mis rutinas muestra el aviso de demo, las rutinas y las próximas sesiones
   const problems = watchProblems(page);
   await page.goto("/#/rutinas");
   await expect(page.getByRole("note")).toContainText("Demo pública");
+  // Las rutinas programadas aparecen en «Próximas sesiones» y el resto en la lista general.
   for (const routine of routines) {
-    await expect(page.getByRole("button", { name: `Editar ${routine.name}`, exact: true })).toBeVisible();
+    await expect(page.getByText(routine.name, { exact: true }).first()).toBeVisible();
   }
   await expect(page.getByRole("heading", { name: "Próximas sesiones programadas" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Cambiar fecha" }).first()).toBeVisible();
