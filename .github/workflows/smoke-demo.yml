@@ -1,0 +1,60 @@
+name: Demo publicada
+
+# Tras cada integración en main, Render despliega solo. Este flujo espera a que la
+# demo sirva ese mismo commit y comprueba la web publicada sin modificar datos.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smoke-demo
+  cancel-in-progress: true
+
+env:
+  DEMO_URL: https://sprinters-e5-demo.onrender.com
+
+jobs:
+  smoke:
+    name: Comprobación de la demo en Render
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Obtener código
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Preparar Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Instalar dependencias reproducibles
+        run: npm ci
+      - name: Instalar Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Esperar a que Render sirva este commit
+        run: |
+          for attempt in $(seq 1 60); do
+            version=$(curl -fsS --max-time 60 "$DEMO_URL/api/health" | jq -r .version || true)
+            echo "Intento $attempt: versión publicada ${version:-sin respuesta}"
+            [ "$version" = "$GITHUB_SHA" ] && exit 0
+            sleep 15
+          done
+          echo "::error::La demo no publicó $GITHUB_SHA en 15 minutos. Revisa el despliegue en Render."
+          exit 1
+      - name: Comprobar la demo publicada
+        env:
+          EXPECTED_COMMIT: ${{ github.sha }}
+        run: npm run test:smoke
+      - name: Conservar informe si falla
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: smoke-demo
+          path: /tmp/healthy-life-smoke-results
+          retention-days: 7
+          if-no-files-found: ignore

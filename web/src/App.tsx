@@ -36,6 +36,9 @@ export default function App() {
       event.preventDefault();
       document.getElementById("page-content")?.focus();
     }}>Saltar al contenido</a>
+    {import.meta.env.VITE_DEMO_BANNER === "1" && <p className="demo-banner" role="note">
+      <strong>Demo pública:</strong> los cambios se borran cada vez que el servidor se reinicia.
+    </p>}
     <header className="topbar">
       <a className="brand" href="#/catalogo" tabIndex={0} aria-label="Healthy Life, catálogo">
         <img src="/brand/urjc.webp" alt="Universidad Rey Juan Carlos" className="university-logo" />

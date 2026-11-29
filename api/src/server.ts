@@ -16,6 +16,7 @@ const app = createApp({
   routinesSeed: new URL("api/data/routines.seed.json", root),
   scheduleFile: dataFile("schedules.local.json"),
   trainingSessionFile: dataFile("training-session.local.json"),
+  version: process.env.RENDER_GIT_COMMIT,
 });
 
 const server = app.listen(port, "127.0.0.1", () => {

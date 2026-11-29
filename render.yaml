@@ -1,0 +1,20 @@
+# Despliegue de la demo en Render (Blueprint). Plan gratuito: los datos editados
+# se pierden al reiniciar o redesplegar y vuelven a las rutinas de demostración.
+services:
+  - type: web
+    name: sprinters-e5-demo
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm ci && npm run build
+    startCommand: node scripts/start-demo.cjs
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: HOST
+        value: 0.0.0.0
+      # Se lee al compilar la web: muestra el aviso de que los datos se reinician.
+      - key: VITE_DEMO_BANNER
+        value: "1"

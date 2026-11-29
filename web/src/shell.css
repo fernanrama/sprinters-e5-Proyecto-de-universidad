@@ -170,3 +170,13 @@ footer {
     padding-top: var(--space-6);
   }
 }
+
+.demo-banner {
+  margin: 0;
+  padding: 8px 16px;
+  font-size: 14px;
+  text-align: center;
+  color: var(--color-text);
+  background: #fff4d6;
+  border-bottom: 1px solid #e8c66a;
+}

@@ -9,5 +9,5 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["./**/*.ts", "./**/*.mts", "../playwright.config.ts", "../playwright.cross-browser.config.ts"]
+  "include": ["./**/*.ts", "./**/*.mts", "../playwright.config.ts", "../playwright.cross-browser.config.ts", "../playwright.smoke.config.ts"]
 }
