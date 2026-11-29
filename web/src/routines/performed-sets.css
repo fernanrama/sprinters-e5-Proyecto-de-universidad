@@ -236,15 +236,24 @@
   margin-top: 8px;
 }
 
+.performed-set-mobile-actions {
+  display: none;
+}
+
 @media (max-width: 480px) {
-  /* La marca pasa encima del botón para que la fila quepa en 320 px. */
-  .performed-set-corrected {
-    display: block;
-    width: fit-content;
-    margin: 0 0 4px auto;
+  /* En móvil la columna de acciones no cabe: los botones pasan a una fila bajo la tabla.
+     Solo se ocultan celdas; la tabla conserva su semántica (WebKit la pierde si cambia su display). */
+  .performed-sets-table :is(thead th:last-child, .performed-set-row-actions) {
+    display: none;
   }
-  .routines-workspace .performed-set-correct {
-    padding: 6px 8px;
+  .performed-set-mobile-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .performed-set-mobile-actions .performed-set-corrected {
+    margin: 0 0 0 8px;
   }
   .performed-set-actions > button {
     flex: 1 1 auto;

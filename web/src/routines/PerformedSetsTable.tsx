@@ -17,12 +17,17 @@ export function PerformedSetsTable({ item, sets, onCorrected }: {
 }) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
+  // Cada serie tiene un botón en su fila (escritorio) y otro bajo la tabla (móvil); solo uno es visible.
   const correctButtons = useRef(new Map<string, HTMLButtonElement>());
+  const registerButton = (key: string) => (button: HTMLButtonElement | null) => {
+    if (button) correctButtons.current.set(key, button); else correctButtons.current.delete(key);
+  };
 
   // Al cerrar la corrección, el foco vuelve al botón «Corregir» de esa serie.
   const closeEditor = (setId: string) => {
     setEditingId(null);
-    requestAnimationFrame(() => correctButtons.current.get(setId)?.focus());
+    requestAnimationFrame(() => [setId, `${setId}-movil`].map(key => correctButtons.current.get(key))
+      .find(button => button?.checkVisibility())?.focus());
   };
 
   if (!sets.length) return <p className="performed-sets-empty">Aún no has registrado series de este ejercicio.</p>;
@@ -68,7 +73,7 @@ export function PerformedSetsTable({ item, sets, onCorrected }: {
             <td className="performed-set-row-actions">
               {set.correctedAt && <span className="performed-set-corrected">Corregida</span>}
               <button type="button" className="routine-secondary performed-set-correct"
-                ref={button => { if (button) correctButtons.current.set(set.id, button); else correctButtons.current.delete(set.id); }}
+                ref={registerButton(set.id)}
                 aria-expanded={editingId === set.id} onClick={() => setEditingId(set.id)}>
                 Corregir<span className="sr-only"> serie {set.setNumber} de {item.exerciseName}</span>
               </button>
@@ -90,6 +95,13 @@ export function PerformedSetsTable({ item, sets, onCorrected }: {
         })}
       </tbody>
     </table>
+    <div className="performed-set-mobile-actions">
+      {sets.map(set => <button key={set.id} type="button" className="routine-secondary performed-set-correct"
+        ref={registerButton(`${set.id}-movil`)} aria-expanded={editingId === set.id} onClick={() => setEditingId(set.id)}>
+        Corregir serie {set.setNumber}<span className="sr-only"> de {item.exerciseName}</span>
+        {set.correctedAt && <span className="performed-set-corrected">Corregida</span>}
+      </button>)}
+    </div>
     <p role="status" aria-live="polite" aria-atomic="true" className="performed-set-status performed-set-correction-status">{notice}</p>
     {rir !== undefined && <p className="performed-sets-note">
       RPE previsto según el RIR planificado: RIR {formatSetNumber(rir)} ≈ RPE {formatSetNumber(expectedRpe ?? 0)}.
