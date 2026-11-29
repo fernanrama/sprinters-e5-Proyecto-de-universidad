@@ -1,5 +1,7 @@
+import { Fragment, useRef, useState } from "react";
 import type { PerformedSet } from "../../../shared/performedSets";
 import type { TrainingSession } from "../../../shared/trainingSessions";
+import { PerformedSetEditForm } from "./PerformedSetEditForm";
 import { formatSetNumber, plannedRpe } from "./setValidation";
 
 type SessionItem = TrainingSession["routine"]["items"][number];
@@ -7,7 +9,21 @@ type SessionItem = TrainingSession["routine"]["items"][number];
 // HU03 · SCRUM-125: series ya guardadas de un ejercicio con sus valores reales frente a lo previsto.
 // Se usa una tabla (y no una lista) para no añadir elementos de lista dentro de cada ejercicio.
 // La rutina no planifica peso ni RPE: el RPE previsto se aproxima a partir del RIR (RPE ≈ 10 − RIR).
-export function PerformedSetsTable({ item, sets }: { item: SessionItem; sets: PerformedSet[] }) {
+export function PerformedSetsTable({ item, sets, onCorrected }: {
+  item: SessionItem;
+  sets: PerformedSet[];
+  /** HU14 · SCRUM-57: recibe la serie corregida para sustituirla en la sesión. */
+  onCorrected: (set: PerformedSet) => void;
+}) {
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const correctButtons = useRef(new Map<string, HTMLButtonElement>());
+
+  // Al cerrar la corrección, el foco vuelve al botón «Corregir» de esa serie.
+  const closeEditor = (setId: string) => {
+    setEditingId(null);
+    requestAnimationFrame(() => correctButtons.current.get(setId)?.focus());
+  };
+
   if (!sets.length) return <p className="performed-sets-empty">Aún no has registrado series de este ejercicio.</p>;
 
   const rir = item.parameters?.rir;
@@ -24,12 +40,13 @@ export function PerformedSetsTable({ item, sets }: { item: SessionItem; sets: Pe
           <th scope="col">Repeticiones</th>
           <th scope="col">Peso</th>
           <th scope="col">RPE</th>
+          <th scope="col"><span className="sr-only">Acciones</span></th>
         </tr>
       </thead>
       <tbody>
         {sets.map(set => {
           const difference = set.repetitions - item.repetitions;
-          return <tr key={set.id}>
+          return <Fragment key={set.id}><tr>
             <th scope="row">{set.setNumber}</th>
             <td className={difference ? "performed-set-differs" : undefined}>
               <span className="performed-set-real">{set.repetitions}</span>{" "}
@@ -47,7 +64,22 @@ export function PerformedSetsTable({ item, sets }: { item: SessionItem; sets: Pe
                 <span className="performed-set-planned">(previsto ≈ {formatSetNumber(expectedRpe)})</span>
               </>}
             </td>
-          </tr>;
+            <td className="performed-set-row-actions">
+              <button type="button" className="routine-secondary performed-set-correct"
+                ref={button => { if (button) correctButtons.current.set(set.id, button); else correctButtons.current.delete(set.id); }}
+                aria-expanded={editingId === set.id} onClick={() => setEditingId(set.id)}>
+                Corregir<span className="sr-only"> serie {set.setNumber} de {item.exerciseName}</span>
+              </button>
+            </td>
+          </tr>
+          {editingId === set.id && <tr className="performed-set-edit-row">
+            <td colSpan={5}>
+              <PerformedSetEditForm set={set} exerciseName={item.exerciseName}
+                onCorrected={corrected => { onCorrected(corrected); closeEditor(set.id); }}
+                onCancel={() => closeEditor(set.id)} />
+            </td>
+          </tr>}
+          </Fragment>;
         })}
       </tbody>
     </table>

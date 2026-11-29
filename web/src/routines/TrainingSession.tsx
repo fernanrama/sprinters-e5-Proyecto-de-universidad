@@ -35,6 +35,13 @@ export function TrainingSession() {
       ? { ...current, session: { ...current.session, performedSets: [...(current.session.performedSets ?? []), set] } }
       : current);
 
+  // HU14 · SCRUM-57: la serie corregida sustituye a la anterior en la vista, sin recargar.
+  const replacePerformedSet = (corrected: PerformedSet) => setState(current =>
+    current.status === "ready" && current.session
+      ? { ...current, session: { ...current.session,
+        performedSets: (current.session.performedSets ?? []).map(set => set.id === corrected.id ? corrected : set) } }
+      : current);
+
   return <main id="page-content" className="page-content routines-workspace" tabIndex={-1}>
     <header className="routine-page-heading routine-list-heading">
       <h1 ref={heading} tabIndex={-1}>Sesión de entrenamiento</h1>
@@ -60,7 +67,7 @@ export function TrainingSession() {
               <p>{item.sets} series · {item.repetitions} repeticiones</p>
               {item.parameters?.restSeconds !== undefined && <p>Descanso: {item.parameters.restSeconds} s</p>}
               {item.parameters?.rir !== undefined && <p>RIR: {item.parameters.rir}</p>}
-              <PerformedSetsTable item={item} sets={sets} />
+              <PerformedSetsTable item={item} sets={sets} onCorrected={replacePerformedSet} />
               <PerformedSetForm item={item} sets={sets} onSaved={addPerformedSet} />
               <RestTimer
                 exerciseName={item.exerciseName}
