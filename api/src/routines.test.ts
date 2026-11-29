@@ -389,3 +389,30 @@ test("HU14: al corregir una serie, el valor nuevo sustituye al anterior en la se
   assert.deepEqual(persisted.map(({ repetitions, weightKg, rpe }: Record<string, number>) => ({ repetitions, weightKg, rpe })),
     [{ repetitions: 8, weightKg: 60, rpe: 8.5 }, { repetitions: 10, weightKg: 60, rpe: 8 }]);
 });
+
+test("HU14: la corrección rechaza valores no válidos, series inexistentes o sin sesión sin modificar nada", async (t) => {
+  const { origin, original, recordSet, startSession } = await setupSession(t);
+  const correct = (id: string, body: unknown) => fetch(`${origin}/sessions/active/sets/${id}`, putJson(body));
+  const valid = { repetitions: 8, weightKg: 60, rpe: 8 };
+  const noSession = await correct("cualquiera", valid);
+  assert.equal(noSession.status, 404);
+  assert.deepEqual(await noSession.json(), { error: "No hay ninguna sesión en curso." });
+
+  assert.equal((await startSession()).status, 201);
+  const set = await (await recordSet({ itemId: original[0].items[0].id, ...valid })).json();
+  const before = await (await fetch(`${origin}/sessions/active`)).json();
+  for (const body of [{}, { ...valid, repetitions: 0 }, { ...valid, weightKg: -2.5 }, { ...valid, rpe: 11 }, { ...valid, weightKg: "60" }]) {
+    const response = await correct(set.id, body);
+    assert.equal(response.status, 400, JSON.stringify(body));
+    assert.match((await response.json()).error, /repeticiones de 1 a 100/);
+  }
+  const missing = await correct("no-existe", valid);
+  assert.equal(missing.status, 404);
+  assert.deepEqual(await missing.json(), { error: "La serie no existe en la sesión en curso." });
+  const moved = await correct(set.id, { ...valid, itemId: original[0].items[1].id, setNumber: 7 });
+  assert.equal(moved.status, 200);
+  const after = await moved.json();
+  assert.equal(after.itemId, set.itemId, "no permite cambiar el ejercicio");
+  assert.equal(after.setNumber, set.setNumber, "no permite cambiar el número de serie");
+  assert.deepEqual((await (await fetch(`${origin}/sessions/active`)).json()).performedSets.length, before.performedSets.length);
+});
