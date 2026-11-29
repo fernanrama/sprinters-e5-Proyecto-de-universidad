@@ -355,3 +355,37 @@ test("HU03: dos series enviadas a la vez se guardan ambas con números distintos
   assert.equal(performedSets.length, 2);
   assert.deepEqual(performedSets.map((set: { setNumber: number }) => set.setNumber).sort(), [1, 2]);
 });
+
+// HU14 · SCRUM-57: corregir una serie registrada.
+const putJson = (body: unknown) => ({
+  method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+});
+
+test("HU14: al corregir una serie, el valor nuevo sustituye al anterior en la sesión", async (t) => {
+  const { origin, original, recordSet, startSession, stop, serve } = await setupSession(t);
+  assert.equal((await startSession()).status, 201);
+  const itemId = original[0].items[0].id;
+  const wrong = await (await recordSet({ itemId, repetitions: 80, weightKg: 6, rpe: 8 })).json();
+  const other = await (await recordSet({ itemId, repetitions: 10, weightKg: 60, rpe: 8 })).json();
+
+  const response = await fetch(`${origin}/sessions/active/sets/${wrong.id}`, putJson({ repetitions: 8, weightKg: 60, rpe: 8.5 }));
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  const corrected = await response.json();
+  assert.deepEqual({ ...corrected, correctedAt: undefined },
+    { ...wrong, repetitions: 8, weightKg: 60, rpe: 8.5, correctedAt: undefined }, "mantiene id, ejercicio, número y fecha");
+  assert.ok(Number.isFinite(Date.parse(corrected.correctedAt)));
+
+  const { performedSets } = await (await fetch(`${origin}/sessions/active`)).json();
+  assert.deepEqual(performedSets, [corrected, other], "sustituye sin duplicar ni reordenar");
+
+  const again = await fetch(`${origin}/sessions/active/sets/${wrong.id}`, putJson({ repetitions: 8, weightKg: 60, rpe: 8.5 }));
+  assert.equal(again.status, 200);
+  assert.equal((await (await fetch(`${origin}/sessions/active`)).json()).performedSets.length, 2, "reintentar no duplica");
+
+  await stop();
+  const restarted = await serve();
+  const persisted = (await (await fetch(`${restarted.origin}/sessions/active`)).json()).performedSets;
+  assert.deepEqual(persisted.map(({ repetitions, weightKg, rpe }: Record<string, number>) => ({ repetitions, weightKg, rpe })),
+    [{ repetitions: 8, weightKg: 60, rpe: 8.5 }, { repetitions: 10, weightKg: 60, rpe: 8 }]);
+});
