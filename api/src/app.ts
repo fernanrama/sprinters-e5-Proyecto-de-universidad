@@ -15,6 +15,8 @@ export function createApp(options: {
   routinesSeed?: URL;
   scheduleFile?: URL;
   trainingSessionFile?: URL;
+  /** Commit desplegado; permite saber qué versión responde en cada entorno. */
+  version?: string;
 } = {}) {
   const app = express();
   app.disable("x-powered-by");
@@ -45,7 +47,7 @@ export function createApp(options: {
   }
 
   router.get("/health", (_request, response) => {
-    response.json({ status: "ok", service: "sprinters-e5-api" });
+    response.json({ status: "ok", service: "sprinters-e5-api", version: options.version || "local" });
   });
 
   router.get("/exercises", async (request, response) => {
