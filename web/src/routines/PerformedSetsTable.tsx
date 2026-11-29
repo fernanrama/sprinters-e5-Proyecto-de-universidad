@@ -102,7 +102,7 @@ export function PerformedSetsTable({ item, sets, onCorrected }: {
         {set.correctedAt && <span className="performed-set-corrected">Corregida</span>}
       </button>)}
     </div>
-    <p role="status" aria-live="polite" aria-atomic="true" className="performed-set-status performed-set-correction-status">{notice}</p>
+    <p role="status" aria-live="polite" aria-atomic="true" className="performed-set-correction-status">{notice}</p>
     {rir !== undefined && <p className="performed-sets-note">
       RPE previsto según el RIR planificado: RIR {formatSetNumber(rir)} ≈ RPE {formatSetNumber(expectedRpe ?? 0)}.
     </p>}

@@ -232,8 +232,15 @@
   gap: 8px;
 }
 
-.training-exercises .performed-set-correction-status:not(:empty) {
-  margin-top: 8px;
+/* Clase propia (no performed-set-status) para no confundirse con el aviso del formulario de registro. */
+.training-exercises .performed-set-correction-status {
+  margin: 8px 0 0;
+  font-size: 0.875rem;
+  color: var(--color-text);
+}
+
+.training-exercises .performed-set-correction-status:empty {
+  margin: 0;
 }
 
 .performed-set-mobile-actions {
