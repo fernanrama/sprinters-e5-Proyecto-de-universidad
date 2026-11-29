@@ -27,7 +27,7 @@ export function PerformedSetsTable({ item, sets, onCorrected }: {
   const closeEditor = (setId: string) => {
     setEditingId(null);
     requestAnimationFrame(() => [setId, `${setId}-movil`].map(key => correctButtons.current.get(key))
-      .find(button => button?.checkVisibility())?.focus());
+      .find(button => button && button.getClientRects().length > 0)?.focus());
   };
 
   if (!sets.length) return <p className="performed-sets-empty">Aún no has registrado series de este ejercicio.</p>;
