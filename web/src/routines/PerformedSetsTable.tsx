@@ -16,6 +16,7 @@ export function PerformedSetsTable({ item, sets, onCorrected }: {
   onCorrected: (set: PerformedSet) => void;
 }) {
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [notice, setNotice] = useState("");
   const correctButtons = useRef(new Map<string, HTMLButtonElement>());
 
   // Al cerrar la corrección, el foco vuelve al botón «Corregir» de esa serie.
@@ -65,6 +66,7 @@ export function PerformedSetsTable({ item, sets, onCorrected }: {
               </>}
             </td>
             <td className="performed-set-row-actions">
+              {set.correctedAt && <span className="performed-set-corrected">Corregida</span>}
               <button type="button" className="routine-secondary performed-set-correct"
                 ref={button => { if (button) correctButtons.current.set(set.id, button); else correctButtons.current.delete(set.id); }}
                 aria-expanded={editingId === set.id} onClick={() => setEditingId(set.id)}>
@@ -75,14 +77,20 @@ export function PerformedSetsTable({ item, sets, onCorrected }: {
           {editingId === set.id && <tr className="performed-set-edit-row">
             <td colSpan={5}>
               <PerformedSetEditForm set={set} exerciseName={item.exerciseName}
-                onCorrected={corrected => { onCorrected(corrected); closeEditor(set.id); }}
-                onCancel={() => closeEditor(set.id)} />
+                onCorrected={corrected => {
+                  onCorrected(corrected);
+                  setNotice(`Serie ${corrected.setNumber} de ${item.exerciseName} corregida: ${corrected.repetitions} repeticiones, ` +
+                    `${corrected.weightKg ? `${formatSetNumber(corrected.weightKg)} kg` : "peso corporal"}, RPE ${formatSetNumber(corrected.rpe)}.`);
+                  closeEditor(set.id);
+                }}
+                onCancel={() => { setNotice(""); closeEditor(set.id); }} />
             </td>
           </tr>}
           </Fragment>;
         })}
       </tbody>
     </table>
+    <p role="status" aria-live="polite" aria-atomic="true" className="performed-set-status performed-set-correction-status">{notice}</p>
     {rir !== undefined && <p className="performed-sets-note">
       RPE previsto según el RIR planificado: RIR {formatSetNumber(rir)} ≈ RPE {formatSetNumber(expectedRpe ?? 0)}.
     </p>}
