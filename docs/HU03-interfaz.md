@@ -8,13 +8,13 @@ Este documento cubre la parte web (SCRUM-124, SCRUM-125 y SCRUM-126). El contrat
 
 En la pantalla de sesión activa (`#/rutinas/sesion`), cada ejercicio muestra, debajo de sus valores planificados:
 
-1. **Series realizadas**: tabla con número de serie, repeticiones, peso y RPE reales. Junto a cada valor real aparece lo previsto en la rutina:
+1. **Series realizadas**: tabla con número de serie, repeticiones, peso y esfuerzo reales. Junto a cada valor real aparece lo previsto en la rutina:
    - Repeticiones: `8 (previstas 10)`. Si difieren, la celda se resalta y añade el texto `2 menos` / `1 más` (no depende solo del color).
    - Peso: valor real (`62,5 kg`) o `Peso corporal` si es 0. La rutina no planifica peso.
-   - RPE: valor real y, si la rutina tiene RIR, el RPE previsto aproximado `(previsto ≈ 8)`, calculado como RPE ≈ 10 − RIR.
-   - El título indica el progreso: `Series realizadas: 2 de 3 previstas`.
-2. **Formulario «Registrar serie N»** con Repeticiones, Peso (kg) y RPE. Propone las repeticiones previstas y el peso/RPE de la serie anterior. Acepta coma o punto decimal.
-3. El temporizador de descanso (HU06) sigue a continuación, sin cambios.
+   - Esfuerzo registrado: `RPE 7,5 (≈ RIR 2,5)`. En una serie prevista aparece por separado el objetivo de la rutina, por ejemplo `Previsto: RIR 2 (≈ RPE 8)`.
+   - El ejercicio actual indica la serie que toca y distingue las realizadas, omitidas y pendientes.
+2. **Formulario «Registrar serie N»** con Repeticiones, Peso (kg) y esfuerzo. Propone las repeticiones previstas y el peso/esfuerzo de la serie anterior. Permite indicar RPE o RIR, acepta coma o punto decimal y muestra el objetivo de esfuerzo junto al campo. La API guarda el valor en RPE.
+3. El temporizador de descanso (HU06) inicia el descanso configurado al confirmar el guardado.
 
 ### Validación en el navegador (SCRUM-124)
 
@@ -22,7 +22,7 @@ Usa `PERFORMED_SET_LIMITS` e `isValidSetValue` de `shared/performedSets.ts`, igu
 
 ### Guardado (SCRUM-125)
 
-`recordPerformedSet` (`web/src/routines/api.ts`) envía `POST /api/sessions/active/sets` y comprueba la respuesta con `isPerformedSet`. La serie confirmada se añade al estado de la sesión, así que la tabla se actualiza sin recargar la página. Un mensaje `role="status"` confirma el guardado, por ejemplo: «Serie 2 de Sentadilla guardada: 8 repeticiones, 62,5 kg, RPE 9.». Durante el envío, el botón muestra «Guardando…» y no admite un segundo envío.
+`recordPerformedSet` (`web/src/routines/api.ts`) envía `POST /api/sessions/active/sets` y comprueba la respuesta con `isPerformedSet`. La serie confirmada se añade al estado de la sesión, así que la tabla se actualiza sin recargar la página. Un mensaje `role="status"` confirma el guardado, por ejemplo «Serie 2 de Sentadilla guardada: 8 repeticiones, 62,5 kg, RPE 9 (≈ RIR 1).». Durante el envío, el botón muestra «Guardando…» y no admite un segundo envío.
 
 ### Errores y reintento (SCRUM-126)
 
@@ -64,5 +64,5 @@ Las pruebas crean la sesión si no existe y cuentan las series previas, así que
 
 ## Limitaciones conocidas
 
-- No se puede editar ni borrar una serie ya guardada.
+- La HU14 permite corregir una serie guardada. El borrado sigue fuera del alcance.
 - La rutina no planifica peso ni RPE: el RPE previsto es una aproximación a partir del RIR y solo aparece si la rutina tiene RIR.
