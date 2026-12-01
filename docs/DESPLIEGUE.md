@@ -28,10 +28,26 @@ En local, `version` vale `local`.
 
 ## Comprobar la demo a mano
 
+Contra la URL pública:
+
 ```sh
-npm run test:smoke                                   # contra la URL pública
-DEMO_URL=http://127.0.0.1:3108 npm run test:smoke    # contra la demo local (npm run demo)
+npm run test:smoke
 ```
+
+Contra la demo local hay que compilar la web con el aviso de demo, igual que en Render.
+En una terminal:
+
+```sh
+VITE_DEMO_BANNER=1 npm run demo
+```
+
+En otra terminal:
+
+```sh
+DEMO_URL=http://127.0.0.1:3108 npm run test:smoke
+```
+
+En PowerShell, la primera orden es `$env:VITE_DEMO_BANNER="1"; npm.cmd run demo`.
 
 ## Comportamiento de la demo
 
