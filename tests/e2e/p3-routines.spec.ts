@@ -272,7 +272,7 @@ test("inicia una sesión por teclado, conserva los ejercicios al recargar y avis
   await expect(session.getByRole("listitem").nth(0)).toContainText("Sentadilla");
   await expect(session.getByRole("listitem").nth(0)).toContainText("3 series · 10 repeticiones");
   await expect(session.getByRole("listitem").nth(0)).toContainText("Descanso: 90 s");
-  await expect(session.getByRole("listitem").nth(0)).toContainText("RIR: 2");
+  await expect(session.getByRole("listitem").nth(0)).toContainText("RIR previsto: 2");
   await expect(session.getByRole("listitem").nth(1)).toContainText("Remo");
   await expect(session.getByRole("listitem").nth(1)).toContainText("3 series · 12 repeticiones");
   await expect(session.getByRole("listitem").nth(1)).toContainText("Descanso: 60 s");

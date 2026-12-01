@@ -14,7 +14,7 @@
 .routines-workspace .routine-danger:hover { background: #fff0f2; }
 .routines-workspace button:disabled, .routine-dialog button:disabled { opacity: 1; background: #eef0f3; border-color: var(--color-border); color: #727986; cursor: not-allowed; }
 .routines-workspace .routine-back { margin: 0 0 16px; padding: 0; background: transparent; border: 0; color: var(--color-brand-hover); text-decoration: underline; text-underline-offset: 4px; }
-.routines-workspace :is(button, .routine-action-link, input, select, h1, h2):focus-visible, .routine-dialog :is(button, input):focus-visible { outline: 3px solid var(--color-focus); outline-offset: 3px; }
+.routines-workspace :is(button, .routine-action-link, input, select, h1, h2, h3):focus-visible, .routine-dialog :is(button, input):focus-visible { outline: 3px solid var(--color-focus); outline-offset: 3px; }
 .routines-workspace input:focus { box-shadow: none; }
 .routine-state { padding: 32px; border: 1px solid var(--color-border); border-radius: 8px; background: white; }
 .routine-state h2 { margin: 0 0 12px; font-size: 22px; color: var(--color-text); }
@@ -151,4 +151,16 @@
 .training-exercises h3,
 .training-exercises p {
   margin: 0.25rem 0;
+}
+
+.routine-session-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-block: 0.75rem;
+}
+
+.routine-session-actions p {
+  flex-basis: 100%;
 }

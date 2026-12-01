@@ -5,11 +5,12 @@ import { createRoutineStore, createScheduleStore, RoutineError, isRoutineCreate,
 import { createTrainingSessionStore } from "./trainingSessions.js";
 import { isExercise } from "../../shared/exercises.js";
 import { isPerformedSetCorrection, isPerformedSetInput } from "../../shared/performedSets.js";
+import { isSessionPosition } from "../../shared/trainingSessions.js";
 import type { Exercise } from "../../shared/exercises.js";
 export type { Exercise } from "../../shared/exercises.js";
 export { isExercise } from "../../shared/exercises.js";
 
-const INVALID_SET_MESSAGE = "Revisa la serie: repeticiones de 1 a 100, peso de 0 a 500 kg (en pasos de 0,5) y RPE de 1 a 10 (en pasos de 0,5).";
+const INVALID_SET_MESSAGE = "Revisa la serie: repeticiones de 1 a 100, peso de 0 a 500 kg (en pasos de 0,5) y, si indicas el RPE, de 1 a 10 (en pasos de 0,5).";
 
 export function createApp(options: {
   catalogFile?: URL;
@@ -149,6 +150,10 @@ export function createApp(options: {
     if (typeof routineId !== "string" || !routineId.trim()) {
       throw new RoutineError(400, "Selecciona una rutina guardada.");
     }
+    const guided: unknown = request.body?.guided;
+    if (guided !== undefined && typeof guided !== "boolean") {
+      throw new RoutineError(400, "El modo guiado no es válido.");
+    }
     const session = await trainingSessions.start(routineId, async () => {
       const routine = (await store.read()).find(candidate => candidate.id === routineId);
       if (!routine) throw new RoutineError(404, "Rutina no encontrada.");
@@ -158,7 +163,7 @@ export function createApp(options: {
         ...routine,
         items: routine.items.map(item => ({ ...item, exerciseName: names.get(item.exerciseId) ?? item.exerciseId })),
       };
-    });
+    }, guided === true);
     response.set("Cache-Control", "no-store").status(201).json(session);
   });
 
@@ -168,12 +173,38 @@ export function createApp(options: {
 
   // HU03 · SCRUM-123: registrar una serie realizada en la sesión activa.
   router.post("/sessions/active/sets", async (request, response) => {
-    if (!isPerformedSetInput(request.body)) {
+    const body: unknown = request.body;
+    if (!isPerformedSetInput(body)) {
       throw new RoutineError(400, INVALID_SET_MESSAGE);
     }
-    const { itemId, repetitions, weightKg, rpe } = request.body;
-    const set = await trainingSessions.recordSet({ itemId, repetitions, weightKg, rpe });
+    const { itemId, repetitions, weightKg, rpe } = body;
+    const { sessionId, setNumber, submissionId, advanceAfterSave } = body as Record<string, unknown>;
+    const position = { sessionId, itemId, setNumber };
+    const guided = sessionId !== undefined || setNumber !== undefined || submissionId !== undefined || advanceAfterSave !== undefined;
+    const input = { itemId, repetitions, weightKg, rpe };
+    if (!guided) {
+      const set = await trainingSessions.recordSet(input);
+      response.set("Cache-Control", "no-store").status(201).json(set);
+      return;
+    }
+    if (!isSessionPosition(position) || typeof submissionId !== "string" || !/^[a-f0-9]{32}$/.test(submissionId) ||
+      (advanceAfterSave !== undefined && typeof advanceAfterSave !== "boolean")) {
+      throw new RoutineError(400, "La posición o la identidad del registro no son válidas.");
+    }
+    const set = await trainingSessions.recordSet(input, { ...position, submissionId, advanceAfterSave });
     response.set("Cache-Control", "no-store").status(201).json(set);
+  });
+
+  router.put("/sessions/active/progress", async (request, response) => {
+    if (!isSessionPosition(request.body)) {
+      throw new RoutineError(400, "La posición del ejercicio no es válida.");
+    }
+    const { action } = request.body as Record<string, unknown>;
+    if (action !== undefined && action !== "skip-set" && action !== "skip-exercise") {
+      throw new RoutineError(400, "La acción de progreso no es válida.");
+    }
+    const session = action ? await trainingSessions.skip(request.body, action) : await trainingSessions.advance(request.body);
+    response.set("Cache-Control", "no-store").json(session);
   });
 
   // HU14 · SCRUM-57: corregir una serie registrada por error. PUT es idempotente: reintentar no duplica.

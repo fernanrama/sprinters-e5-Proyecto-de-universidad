@@ -356,9 +356,131 @@ test("HU03: dos series enviadas a la vez se guardan ambas con números distintos
   assert.deepEqual(performedSets.map((set: { setNumber: number }) => set.setNumber).sort(), [1, 2]);
 });
 
+test("HU13: la API ordena el recorrido, confirma reintentos y recupera el ejercicio tras reiniciar", async t => {
+  const { origin, original, recordSet, stop, serve } = await setupSession(t);
+  const started = await fetch(`${origin}/sessions`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ routineId: original[0].id, guided: true }),
+  });
+  assert.equal(started.status, 201);
+  const session = await started.json();
+  const [a, b] = original[0].items;
+  const values = { repetitions: 8, weightKg: 20, rpe: 7 };
+  const submit = (itemId: string, setNumber: number, id: number) => recordSet({
+    ...values, itemId, sessionId: session.id, setNumber, submissionId: id.toString(16).padStart(32, "0"),
+  });
+  const advance = (setNumber: number) => fetch(`${origin}/sessions/active/progress`,
+    putJson({ sessionId: session.id, itemId: a.id, setNumber }));
+  assert.equal(session.currentItemId, a.id);
+  assert.equal((await recordSet({ ...values, itemId: a.id })).status, 409);
+  assert.equal((await submit(b.id, 1, 1)).status, 409);
+  assert.equal((await submit(a.id, 2, 1)).status, 409);
+  assert.equal((await advance(a.sets)).status, 409);
+
+  const concurrent = await Promise.all([submit(a.id, 1, 1), submit(a.id, 1, 2)]);
+  assert.deepEqual(concurrent.map(response => response.status).sort(), [201, 409]);
+  const first = await concurrent.find(response => response.ok)!.json();
+  assert.deepEqual(await (await recordSet({
+    ...values, itemId: a.id, sessionId: session.id, setNumber: 1, submissionId: first.id,
+  })).json(), first);
+  for (let ordinal = 2; ordinal <= a.sets + 1; ordinal++) {
+    assert.equal((await submit(a.id, ordinal, ordinal + 1)).status, 201);
+  }
+  assert.equal((await advance(a.sets)).status, 409, "una extra concurrente invalida la elección anterior");
+  assert.equal((await advance(a.sets + 1)).status, 200);
+  assert.equal((await advance(a.sets + 1)).status, 200);
+  assert.equal((await submit(a.id, a.sets + 2, 99)).status, 409);
+
+  await stop();
+  const restarted = await serve();
+  const recovered = await (await fetch(`${restarted.origin}/sessions/active`)).json();
+  assert.equal(recovered.currentItemId, b.id);
+  assert.deepEqual(recovered.performedSets.map((set: { setNumber: number }) => set.setNumber),
+    Array.from({ length: a.sets + 1 }, (_, index) => index + 1));
+});
+
 // HU14 · SCRUM-57: corregir una serie registrada.
 const putJson = (body: unknown) => ({
   method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+});
+
+test("HU13: entradas del mismo ejercicio avanzan por separado según la rutina de la sesión", async t => {
+  const { origin, original, routinesFile, put, recordSet, stop, serve } = await setupSession(t);
+  const routine = original[0];
+  const first = { ...routine.items[0], sets: 1 };
+  const second = { ...first, id: "legacy-copy", sets: 2, repetitions: 6 };
+  await writeFile(routinesFile, JSON.stringify([{ ...routine, items: [first, second] }]));
+  const started = await fetch(`${origin}/sessions`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ routineId: routine.id, guided: true }),
+  });
+  assert.equal(started.status, 201);
+  const session = await started.json();
+  assert.equal(session.currentItemId, first.id);
+
+  assert.equal((await put({ ...routine, items: [{ ...second, sets: 1 }, routine.items[1]] })).status, 200);
+  const submit = (itemId: string, setNumber: number, submission: number) => recordSet({
+    sessionId: session.id, itemId, setNumber, submissionId: submission.toString(16).padStart(32, "0"),
+    repetitions: 6, weightKg: 20, rpe: 7,
+  });
+  assert.equal((await submit(second.id, 1, 1)).status, 409);
+  assert.equal((await submit(first.id, 1, 2)).status, 201);
+  assert.equal((await fetch(`${origin}/sessions/active/progress`,
+    putJson({ sessionId: session.id, itemId: first.id, setNumber: 1 }))).status, 200);
+  assert.equal((await submit(second.id, 1, 3)).status, 201);
+  assert.equal((await submit(second.id, 2, 4)).status, 201);
+
+  await stop();
+  const restarted = await serve();
+  const recovered = await (await fetch(`${restarted.origin}/sessions/active`)).json();
+  assert.deepEqual(recovered.routine.items.map(({ id, sets }: { id: string; sets: number }) => [id, sets]),
+    [[first.id, 1], [second.id, 2]]);
+  assert.deepEqual(recovered.performedSets.map(({ itemId, setNumber }: { itemId: string; setNumber: number }) => [itemId, setNumber]),
+    [[first.id, 1], [second.id, 1], [second.id, 2]]);
+});
+
+test("SW-002: saltar conserva los ordinales y el guardado final avanza en la misma escritura", async t => {
+  const { origin, original, recordSet, stop, serve } = await setupSession(t);
+  const [a, b] = original[0].items;
+  const started = await fetch(`${origin}/sessions`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ routineId: original[0].id, guided: true }),
+  });
+  assert.equal(started.status, 201);
+  const { id: sessionId } = await started.json();
+  const skip = (itemId: string, setNumber: number, action: string) =>
+    fetch(`${origin}/sessions/active/progress`, putJson({ sessionId, itemId, setNumber, action }));
+  const submit = (setNumber: number, advanceAfterSave = false) => recordSet({
+    sessionId, itemId: a.id, setNumber, submissionId: setNumber.toString(16).padStart(32, "0"),
+    repetitions: 8, weightKg: 20, rpe: 7, advanceAfterSave,
+  });
+  assert.equal((await skip(a.id, 1, "invalid")).status, 400);
+  assert.equal((await skip(b.id, 1, "skip-set")).status, 409);
+  assert.equal((await submit(1, true)).status, 409);
+  assert.equal((await skip(a.id, 1, "skip-set")).status, 200);
+  assert.equal((await skip(a.id, 1, "skip-set")).status, 200);
+  assert.equal((await submit(1)).status, 409);
+  for (let ordinal = 2; ordinal < a.sets; ordinal++) {
+    assert.equal((await submit(ordinal)).status, 201);
+  }
+  // Two clients contest the same ordinal. Repeating the successful operation cannot create a duplicate.
+  const [save, omit] = await Promise.all([submit(a.sets, true), skip(a.id, a.sets, "skip-set")]);
+  assert.equal(save.status, omit.ok ? 409 : 201);
+  assert.equal(omit.status, save.ok ? 409 : 200);
+  if (save.ok) assert.equal((await submit(a.sets, true)).status, 201);
+  else assert.equal((await skip(a.id, a.sets, "skip-set")).status, 200);
+  assert.equal((await skip(b.id, 1, "skip-exercise")).status, 200);
+  await stop();
+  const restarted = await serve();
+  const active = await (await fetch(`${restarted.origin}/sessions/active`)).json();
+  assert.equal(active.currentItemId, b.id);
+  assert.deepEqual(active.performedSets.map(({ setNumber }: { setNumber: number }) => setNumber),
+    Array.from({ length: a.sets - (save.ok ? 1 : 2) }, (_, index) => index + 2));
+  assert.deepEqual(active.skippedSets, [
+    { itemId: a.id, setNumber: 1 },
+    ...(!save.ok ? [{ itemId: a.id, setNumber: a.sets }] : []),
+    { itemId: b.id, setNumber: 1, through: b.sets },
+  ]);
 });
 
 test("HU14: al corregir una serie, el valor nuevo sustituye al anterior en la sesión", async (t) => {

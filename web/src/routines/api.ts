@@ -1,6 +1,6 @@
 import { isRoutine, isRoutineSchedule, type Routine, type RoutineUpdate, type RoutineSchedule } from "../../../shared/routines";
 import { isExercise, type Exercise } from "../../../shared/exercises";
-import { isTrainingSession, type TrainingSession } from "../../../shared/trainingSessions";
+import { isTrainingSession, type SessionPosition, type SkipAction, type TrainingSession } from "../../../shared/trainingSessions";
 import { isPerformedSet, type PerformedSet, type PerformedSetCorrection, type PerformedSetInput } from "../../../shared/performedSets";
 
 export class ApiError extends Error {
@@ -101,7 +101,7 @@ export async function startTrainingSession(routineId: string, signal: AbortSigna
   const result = await request("/sessions", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ routineId }),
+    body: JSON.stringify({ routineId, guided: true }),
     signal,
   });
   if (!isTrainingSession(result)) throw new Error("No se pudo confirmar el inicio de la sesión.");
@@ -109,15 +109,33 @@ export async function startTrainingSession(routineId: string, signal: AbortSigna
 }
 
 // HU03 · SCRUM-125: registrar una serie realizada en la sesión activa.
-export async function recordPerformedSet(input: PerformedSetInput, signal?: AbortSignal): Promise<PerformedSet> {
+export async function recordPerformedSet(input: PerformedSetInput & SessionPosition & {
+  submissionId: string; advanceAfterSave?: boolean;
+}, signal?: AbortSignal): Promise<PerformedSet> {
   const result = await request("/sessions/active/sets", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
     signal,
   });
-  if (!isPerformedSet(result) || result.itemId !== input.itemId) {
-    throw new Error("No se pudo confirmar el guardado de la serie. Recarga la sesión para comprobarlo.");
+  if (!isPerformedSet(result) || result.itemId !== input.itemId || result.id !== input.submissionId ||
+    result.setNumber !== input.setNumber) {
+    throw new ApiError(200, "No se pudo confirmar el guardado de la serie.");
+  }
+  return result;
+}
+
+export async function updateTrainingProgress(position: SessionPosition & { action?: SkipAction }): Promise<TrainingSession> {
+  const result = await request("/sessions/active/progress", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(position),
+    signal: AbortSignal.timeout(SET_SAVE_TIMEOUT_MS),
+  });
+  if (!isTrainingSession(result) || result.id !== position.sessionId ||
+    (position.action ? !result.skippedSets?.some(set => set.itemId === position.itemId && set.setNumber === position.setNumber)
+      : !result.currentItemId || result.currentItemId === position.itemId)) {
+    throw new Error("No se pudo confirmar el progreso.");
   }
   return result;
 }

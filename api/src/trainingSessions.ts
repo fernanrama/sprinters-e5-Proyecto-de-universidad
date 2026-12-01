@@ -3,9 +3,15 @@ import { mkdir, readFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { PerformedSet, PerformedSetCorrection, PerformedSetInput } from "../../shared/performedSets.js";
-import { isTrainingSession, type TrainingSession } from "../../shared/trainingSessions.js";
+import { isTrainingSession, sessionProgress, type SessionPosition, type SkipAction, type TrainingSession } from "../../shared/trainingSessions.js";
 import { runFileTransaction, writeJsonAtomically } from "./jsonStorage.js";
 import { RoutineError } from "./routines.js";
+
+function requirePlannedEffort(plannedRir: number | undefined, recordedRpe: number | undefined) {
+  if (plannedRir !== undefined && recordedRpe === undefined) {
+    throw new RoutineError(400, "Indica el esfuerzo de la serie. Este ejercicio tiene un RIR previsto.");
+  }
+}
 
 export function createTrainingSessionStore(file: URL) {
   const path = fileURLToPath(file);
@@ -23,7 +29,7 @@ export function createTrainingSessionStore(file: URL) {
     return session;
   }
 
-  function start(routineId: string, readRoutine: () => Promise<TrainingSession["routine"]>) {
+  function start(routineId: string, readRoutine: () => Promise<TrainingSession["routine"]>, guided: boolean) {
     return runFileTransaction(path, async () => {
       const active = await read();
       if (active?.routine.id === routineId) {
@@ -33,7 +39,8 @@ export function createTrainingSessionStore(file: URL) {
       const routine = await readRoutine();
       if (active) throw new RoutineError(409, "Ya hay otra sesión en curso.");
 
-      const session = { id: randomUUID(), startedAt: new Date().toISOString(), routine };
+      const session: TrainingSession = { id: randomUUID(), startedAt: new Date().toISOString(), routine };
+      if (guided) session.currentItemId = routine.items[0].id;
       await mkdir(dirname(path), { recursive: true });
       await writeJsonAtomically(path, session);
       return session;
@@ -41,26 +48,107 @@ export function createTrainingSessionStore(file: URL) {
   }
 
   // HU03 · SCRUM-123: guarda una serie realizada en la sesión activa.
-  function recordSet(input: PerformedSetInput) {
+  function recordSet(input: PerformedSetInput, position?: SessionPosition & { submissionId: string; advanceAfterSave?: boolean }) {
     return runFileTransaction(path, async () => {
       const active = await read();
       if (!active) throw new RoutineError(404, "No hay ninguna sesión en curso.");
-      if (!active.routine.items.some(item => item.id === input.itemId)) {
+      const item = active.routine.items.find(item => item.id === input.itemId);
+      if (!item) {
         throw new RoutineError(400, "El ejercicio no pertenece a la sesión en curso.");
       }
 
       const performedSets = active.performedSets ?? [];
+      let currentItemId = active.currentItemId;
+      let setNumber = performedSets.filter(existing => existing.itemId === input.itemId).length + 1;
+      if (position) {
+        if (position.sessionId !== active.id) throw new RoutineError(409, "La sesión en curso ha cambiado.");
+        const previous = performedSets.find(existing => existing.id === position.submissionId);
+        if (previous?.itemId === input.itemId && previous.setNumber === position.setNumber) return previous;
+        const { entries, currentIndex } = sessionProgress(active);
+        const current = entries[currentIndex];
+        if (previous || current.item.id !== input.itemId || current.nextSetNumber !== position.setNumber) {
+          throw new RoutineError(409, "La serie actual ha cambiado. Recupera el progreso de la sesión.");
+        }
+        setNumber = position.setNumber;
+        const next = entries[currentIndex + 1];
+        if (position.advanceAfterSave && (setNumber !== current.item.sets || !next)) {
+          throw new RoutineError(409, "La serie actual ya no es la última prevista del ejercicio.");
+        }
+        currentItemId = position.advanceAfterSave ? next.item.id : input.itemId;
+      } else if (active.currentItemId !== undefined) {
+        throw new RoutineError(409, "Actualiza el progreso para registrar la serie actual.");
+      }
+      requirePlannedEffort(item.parameters?.rir, input.rpe);
       const set: PerformedSet = {
-        id: randomUUID(),
+        id: position?.submissionId ?? randomUUID(),
         itemId: input.itemId,
-        setNumber: performedSets.filter(existing => existing.itemId === input.itemId).length + 1,
+        setNumber,
         repetitions: input.repetitions,
         weightKg: input.weightKg,
         rpe: input.rpe,
         recordedAt: new Date().toISOString(),
       };
-      await writeJsonAtomically(path, { ...active, performedSets: [...performedSets, set] });
+      await writeJsonAtomically(path, {
+        ...active,
+        currentItemId,
+        performedSets: [...performedSets, set],
+      });
       return set;
+    });
+  }
+
+  function skip(position: SessionPosition, action: SkipAction) {
+    return runFileTransaction(path, async () => {
+      const active = await read();
+      if (!active) throw new RoutineError(404, "No hay ninguna sesión en curso.");
+      if (active.id !== position.sessionId) throw new RoutineError(409, "La sesión en curso ha cambiado.");
+      const { entries, currentIndex } = sessionProgress(active);
+      const index = entries.findIndex(({ item }) => item.id === position.itemId);
+      const entry = entries[index];
+      if (!entry || position.setNumber > entry.item.sets) {
+        throw new RoutineError(409, "La serie prevista ha cambiado. Recupera el progreso de la sesión.");
+      }
+
+      const end = action === "skip-exercise" ? entry.item.sets : position.setNumber;
+      const skipped = {
+        itemId: entry.item.id, setNumber: position.setNumber,
+        ...(end > position.setNumber && { through: end }),
+      };
+      const next = end === entry.item.sets ? entries[index + 1] : undefined;
+      if (currentIndex === (next ? index + 1 : index) &&
+        entry.skipped.some(range => range.setNumber === position.setNumber && (range.through ?? range.setNumber) >= end)) return active;
+      if (currentIndex !== index || entry.nextSetNumber !== position.setNumber) {
+        throw new RoutineError(409, "La serie prevista ha cambiado. Recupera el progreso de la sesión.");
+      }
+
+      const updated = {
+        ...active,
+        currentItemId: next?.item.id ?? entry.item.id,
+        skippedSets: [...(active.skippedSets ?? []), skipped],
+      };
+      await writeJsonAtomically(path, updated);
+      return updated;
+    });
+  }
+
+  function advance(position: SessionPosition) {
+    return runFileTransaction(path, async () => {
+      const active = await read();
+      if (!active) throw new RoutineError(404, "No hay ninguna sesión en curso.");
+      if (active.id !== position.sessionId) throw new RoutineError(409, "La sesión en curso ha cambiado.");
+      const { entries, currentIndex } = sessionProgress(active);
+      const index = entries.findIndex(({ item }) => item.id === position.itemId);
+      const entry = entries[index];
+      const next = entries[index + 1];
+      if (!entry || !next || position.setNumber < entry.item.sets ||
+        position.setNumber !== entry.nextSetNumber - 1) {
+        throw new RoutineError(409, "El ejercicio actual ha cambiado o aún tiene series previstas pendientes.");
+      }
+      if (currentIndex === index + 1) return active;
+      if (currentIndex !== index) throw new RoutineError(409, "El ejercicio actual ha cambiado.");
+      const updated = { ...active, currentItemId: next.item.id };
+      await writeJsonAtomically(path, updated);
+      return updated;
     });
   }
 
@@ -72,6 +160,8 @@ export function createTrainingSessionStore(file: URL) {
       const performedSets = active.performedSets ?? [];
       const current = performedSets.find(set => set.id === setId);
       if (!current) throw new RoutineError(404, "La serie no existe en la sesión en curso.");
+      const item = active.routine.items.find(item => item.id === current.itemId);
+      requirePlannedEffort(item?.parameters?.rir, correction.rpe);
 
       const corrected: PerformedSet = {
         ...current,
@@ -88,5 +178,5 @@ export function createTrainingSessionStore(file: URL) {
     });
   }
 
-  return { read, start, recordSet, correctSet };
+  return { read, start, recordSet, advance, skip, correctSet };
 }

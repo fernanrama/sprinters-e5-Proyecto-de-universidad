@@ -9,7 +9,7 @@ export type PerformedSet = {
   setNumber: number;
   repetitions: number;
   weightKg: number;
-  rpe: number;
+  rpe?: number;
   recordedAt: string;
   /** HU14: fecha de la última corrección; solo existe si la serie se ha corregido. */
   correctedAt?: string;
@@ -49,7 +49,7 @@ export function isPerformedSetCorrection(value: unknown): value is PerformedSetC
   return record(value) &&
     isValidSetValue("repetitions", value.repetitions) &&
     isValidSetValue("weightKg", value.weightKg) &&
-    isValidSetValue("rpe", value.rpe);
+    (value.rpe === undefined || isValidSetValue("rpe", value.rpe));
 }
 
 export function isPerformedSetInput(value: unknown): value is PerformedSetInput {

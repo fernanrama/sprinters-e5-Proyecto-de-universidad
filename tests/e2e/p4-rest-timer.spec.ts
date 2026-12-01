@@ -1,23 +1,24 @@
-import { test, expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
+import type { Routine } from "../../shared/routines";
+import { test } from "./session-fixture";
+
+async function prepareRest(page: Page, exercise: string) {
+  const form = page.getByRole("form", { name: "Registrar serie 1" });
+  await form.getByRole("textbox", { name: /^Peso/ }).fill("40");
+  await form.getByRole("textbox", { name: /^RPE/ }).fill("7");
+  await form.getByRole("button", { name: /^Guardar serie/ }).click();
+  await page.getByRole("button", { name: `Detener descanso para ${exercise}` }).click();
+}
 
 test.describe("HU06 · Temporizador de descansos", () => {
   test.beforeEach(async ({ page, request }) => {
-    // Asegurar que existe una sesión activa para "Fuerza · cuerpo completo"
-    const activeRes = await request.get("/api/sessions/active");
-    const active = await activeRes.json();
-    if (!active) {
-      const routinesRes = await request.get("/api/routines");
-      const routines = await routinesRes.json();
-      const routine = routines.find((r: { name: string }) => r.name === "Fuerza · cuerpo completo");
-      if (routine) {
-        await request.post("/api/sessions", { data: { routineId: routine.id } });
-      }
-    }
+    const [routine] = await (await request.get("/api/routines")).json() as Routine[];
+    expect((await request.post("/api/sessions", { data: { routineId: routine.id, guided: true } })).ok()).toBe(true);
     await page.goto("/#/rutinas/sesion");
-    await expect(page.getByRole("heading", { name: "Sesión de entrenamiento" })).toBeVisible();
+    await prepareRest(page, "Sentadilla");
   });
 
-  test("toma como valor inicial el descanso configurado para cada ejercicio", async ({ page }) => {
+  test("toma el descanso configurado y solo muestra el temporizador del ejercicio iniciado", async ({ page }) => {
     const listItems = page.getByRole("listitem");
     await expect(listItems).toHaveCount(2);
 
@@ -37,6 +38,11 @@ test.describe("HU06 · Temporizador de descansos", () => {
     await expect(remo).toContainText("Remo");
     await expect(remo).toContainText("Descanso: 60 s");
     const timerRemo = remo.getByLabel("Temporizador de descanso para Remo");
+    await expect(timerRemo).toHaveCount(0);
+    await page.getByRole("button", { name: "Saltar ejercicio" }).click();
+    await expect(timerSentadilla).toHaveCount(0);
+    await expect(timerRemo).toHaveCount(0);
+    await prepareRest(page, "Remo");
     await expect(timerRemo).toBeVisible();
     await expect(timerRemo.getByRole("timer")).toContainText("01:00");
     await expect(timerRemo.getByRole("timer")).toContainText("60 s");
@@ -61,6 +67,10 @@ test.describe("HU06 · Temporizador de descansos", () => {
 
     // Estado cambia a "En curso" y aparecen controles de pausa, detener y reiniciar
     await expect(timer.locator(".rest-timer-badge")).toHaveText("En curso");
+    const skipSet = sentadilla.getByRole("button", { name: "Saltar serie", exact: true });
+    const skipExercise = sentadilla.getByRole("button", { name: "Saltar ejercicio", exact: true });
+    await expect(skipSet).toHaveCount(0);
+    await expect(skipExercise).toHaveCount(0);
     const pauseBtn = timer.getByRole("button", { name: "Pausar descanso para Sentadilla" });
     const stopBtn = timer.getByRole("button", { name: "Detener descanso para Sentadilla" });
     const resetBtn = timer.getByRole("button", { name: "Reiniciar descanso para Sentadilla" });
@@ -75,6 +85,8 @@ test.describe("HU06 · Temporizador de descansos", () => {
     // 2. Pausar descanso
     await pauseBtn.click();
     await expect(timer.locator(".rest-timer-badge")).toHaveText("En pausa");
+    await expect(skipSet).toHaveCount(0);
+    await expect(skipExercise).toHaveCount(0);
     const resumeBtn = timer.getByRole("button", { name: "Reanudar descanso para Sentadilla" });
     await expect(resumeBtn).toBeVisible();
 
@@ -96,6 +108,8 @@ test.describe("HU06 · Temporizador de descansos", () => {
     await expect(timer.getByRole("timer")).toContainText("01:30");
     await expect(timer.getByRole("timer")).toContainText("90 s");
     await expect(timer.getByRole("button", { name: "Iniciar descanso para Sentadilla" })).toBeVisible();
+    await expect(skipSet).toBeVisible();
+    await expect(skipExercise).toBeVisible();
 
     // 5. Iniciar y Detener descanso
     await timer.getByRole("button", { name: "Iniciar descanso para Sentadilla" }).click();
@@ -142,6 +156,8 @@ test.describe("HU06 · Temporizador de descansos", () => {
   });
 
   test("muestra aviso accesible al finalizar la cuenta atrás", async ({ page }) => {
+    await page.getByRole("button", { name: "Saltar ejercicio" }).click();
+    await prepareRest(page, "Remo");
     const remo = page.getByRole("listitem").nth(1);
     const timer = remo.getByLabel("Temporizador de descanso para Remo");
 

@@ -1,19 +1,26 @@
-import { test, expect, type Page, type APIRequestContext } from "@playwright/test";
+import { expect, type Page, type APIRequestContext } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import type { TrainingSession } from "../../shared/trainingSessions";
+import type { Routine } from "../../shared/routines";
+import { test } from "./session-fixture";
 
 // HU03 · SCRUM-126: registro de series realizadas en la sesión activa.
-// Las pruebas comparten servidor con el resto de specs: si no hay sesión activa se crea,
-// y se cuentan las series existentes en lugar de suponer que la sesión está vacía.
 
 const SETS_URL = "**/api/sessions/active/sets";
 
-async function activeSession(request: APIRequestContext): Promise<TrainingSession> {
+async function activeSession(request: APIRequestContext, firstExercise = /Sentadilla/): Promise<TrainingSession> {
   let session: TrainingSession | null = await (await request.get("/api/sessions/active")).json();
   if (!session) {
-    const routines: { id: string; name: string }[] = await (await request.get("/api/routines")).json();
+    const routines: Routine[] = await (await request.get("/api/routines")).json();
     const routine = routines.find(candidate => candidate.name === "Fuerza · cuerpo completo");
     expect(routine, "la rutina de demostración debe existir").toBeTruthy();
+    const exercises = (await (await request.get("/api/exercises")).json()) as { id: string; name: string }[];
+    const first = exercises.find(exercise => firstExercise.test(exercise.name));
+    const ordered = [...routine!.items].sort((a, b) => Number(b.exerciseId === first?.id) - Number(a.exerciseId === first?.id));
+    const updated = await request.put(`/api/routines/${routine!.id}`, {
+      data: { ...routine, items: ordered.map(({ parameters, ...item }) => ({ ...item, parameters: { ...parameters, restSeconds: 0 } })) },
+    });
+    expect(updated.status()).toBe(200);
     const response = await request.post("/api/sessions", { data: { routineId: routine!.id } });
     expect(response.status()).toBe(201);
     session = await response.json();
@@ -54,17 +61,17 @@ test.describe("HU03 · Registrar una serie realizada", () => {
       squat.getByRole("button", { name: "Guardar serie de Sentadilla" }).click(),
     ]);
     expect(response.status()).toBe(201);
-    expect(response.request().postDataJSON()).toEqual({ itemId: item.id, repetitions: 8, weightKg: 62.5, rpe: 9 });
+    expect(response.request().postDataJSON()).toMatchObject({ itemId: item.id, repetitions: 8, weightKg: 62.5, rpe: 9 });
 
-    const table = squat.getByRole("table", { name: /Series realizadas de Sentadilla/ });
-    await expect(table).toContainText(`${count + 1} de ${item.sets} previstas`);
+    const table = squat.getByRole("table", { name: /Registro de series de Sentadilla/ });
+    await expect(squat.getByText(new RegExp(`${count + 1} realizadas? ·`))).toBeVisible();
     const row = table.getByRole("row").filter({ has: page.getByRole("rowheader", { name: String(count + 1), exact: true }) });
     await expect(row).toContainText("8 (previstas 10)");
     await expect(row).toContainText("2 menos");
     await expect(row).toContainText("62,5 kg");
-    await expect(row).toContainText("9 (previsto ≈ 8)");
-    await expect(squat.getByRole("status").filter({ hasText: "guardada" }))
-      .toHaveText(`Serie ${count + 1} de Sentadilla guardada: 8 repeticiones, 62,5 kg, RPE 9.`);
+    await expect(row).toContainText("RPE 9 (≈ RIR 1) Previsto: RIR 2 (≈ RPE 8)");
+    await expect(page.locator(".performed-set-status"))
+      .toHaveText(`Serie ${count + 1} de Sentadilla guardada: 8 repeticiones, 62,5 kg, RPE 9 (≈ RIR 1).`);
     await expect(squat.getByRole("heading", { name: `Registrar serie ${count + 2}` })).toBeVisible();
     expect(await page.evaluate(() => (window as unknown as { hu03NoReload?: boolean }).hu03NoReload)).toBe(true);
     // El resto de la sesión no cambia: siguen siendo dos ejercicios.
@@ -82,16 +89,16 @@ test.describe("HU03 · Registrar una serie realizada", () => {
   });
 
   test("la validación impide enviar valores vacíos, negativos o fuera de rango", async ({ page, request }) => {
-    await activeSession(request);
+    await activeSession(request, /Sentadilla/);
     await openSession(page);
     let posts = 0;
     page.on("request", req => { if (req.method() === "POST" && req.url().endsWith("/api/sessions/active/sets")) posts++; });
 
-    const row = exercise(page, /Remo/);
-    const reps = row.getByRole("textbox", { name: /^Repeticiones de Remo/ });
-    const weight = row.getByRole("textbox", { name: /^Peso \(kg\) de Remo/ });
-    const rpe = row.getByRole("textbox", { name: /^RPE de Remo/ });
-    const save = row.getByRole("button", { name: /^Guardar serie de Remo/ });
+    const row = exercise(page, /Sentadilla/);
+    const reps = row.getByRole("textbox", { name: /^Repeticiones de Sentadilla/ });
+    const weight = row.getByRole("textbox", { name: /^Peso \(kg\) de Sentadilla/ });
+    const rpe = row.getByRole("textbox", { name: /^RPE de Sentadilla/ });
+    const save = row.getByRole("button", { name: /^Guardar serie de Sentadilla/ });
 
     const cases: [string, string, string, string[]][] = [
       ["", "", "", ["Indica cuántas repeticiones has hecho.", "Indica el peso. Escribe 0 si usas tu peso corporal.", "Indica el RPE (esfuerzo percibido)."]],
@@ -122,7 +129,7 @@ test.describe("HU03 · Registrar una serie realizada", () => {
   });
 
   test("avisa claramente si falla la conexión y permite reintentar sin perder los datos", async ({ page, request }) => {
-    const { count } = setsOf(await activeSession(request), /Remo/);
+    const { count } = setsOf(await activeSession(request, /Remo/), /Remo/);
     let mode: "abort" | "error" | "pass" = "abort";
     await page.route(SETS_URL, route => {
       if (mode === "abort") return route.abort("internetdisconnected");
@@ -144,7 +151,7 @@ test.describe("HU03 · Registrar una serie realizada", () => {
     mode = "error";
     const retry = row.getByRole("button", { name: /^Reintentar guardar serie de Remo/ });
     await retry.click();
-    await expect(alert).toHaveText("No se pudo guardar o recuperar la sesión. Inténtalo de nuevo. La serie no se ha guardado.");
+    await expect(alert).toContainText("No se ha podido confirmar el guardado. Reintenta con los mismos datos.");
 
     mode = "pass";
     await retry.click();
@@ -154,7 +161,7 @@ test.describe("HU03 · Registrar una serie realizada", () => {
     await expect(saved).toContainText("2 menos");
     await expect(saved).toContainText("Peso corporal");
     await expect(saved).toContainText("7,5");
-    await expect(row.getByRole("button", { name: /^Guardar serie de Remo/ })).toBeFocused();
+    await expect(row.getByRole("heading", { name: /Remo/, level: 3 })).toBeFocused();
   });
 
   test("si se pierde la respuesta tras guardar, reintentar no duplica la serie", async ({ page, request }) => {
@@ -173,11 +180,13 @@ test.describe("HU03 · Registrar una serie realizada", () => {
     await row.getByRole("textbox", { name: /^RPE de Sentadilla/ }).fill("9,5");
     await row.getByRole("button", { name: /^Guardar serie de Sentadilla/ }).click();
     await expect(row.getByRole("alert")).toContainText("no se ha podido confirmar el guardado");
+    await expect(row.getByRole("rowheader", { name: String(count + 1), exact: true })).toHaveCount(0);
 
     loseResponse = false;
     await row.getByRole("button", { name: /^Reintentar guardar serie de Sentadilla/ }).click();
     await expect(row.getByRole("alert")).toHaveCount(0);
-    await expect(row.locator(".performed-set-status")).toContainText(`La serie ${count + 1} de Sentadilla ya se había guardado`);
+    await expect(page.locator(".performed-set-status")).toContainText(`La serie ${count + 1} de Sentadilla ya se había guardado`);
+    await expect(page.locator(".performed-set-status")).toContainText("RPE 9,5 (≈ RIR 0,5)");
     await expect(row.getByRole("rowheader", { name: String(count + 1), exact: true })).toHaveCount(1);
     await expect(row.getByRole("rowheader", { name: String(count + 2), exact: true })).toHaveCount(0);
     const stored = ((await (await request.get("/api/sessions/active")).json()) as TrainingSession).performedSets ?? [];
