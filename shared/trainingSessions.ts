@@ -40,12 +40,10 @@ export function sessionProgress(session: TrainingSession) {
       nextSetNumber: Math.max(sets.at(-1)?.setNumber ?? 0, lastSkipped?.through ?? lastSkipped?.setNumber ?? 0) + 1 };
   });
   // Las sesiones antiguas permitían registrar en cualquier ejercicio y no guardaban la posición.
-  const lastRecordedItemId = session.performedSets?.at(-1)?.itemId;
-  const lastRecordedIndex = entries.findIndex(entry => entry.item.id === lastRecordedItemId);
-  const currentIndex = session.currentItemId === undefined
-    ? entries.findIndex((entry, index) => index >= lastRecordedIndex && entry.nextSetNumber <= entry.item.sets)
-    : entries.findIndex(entry => entry.item.id === session.currentItemId);
-  return { entries, currentIndex: currentIndex < 0 ? entries.length - 1 : currentIndex };
+  // Al recuperar una sesión antigua, la última serie no implica que la persona eligiera avanzar.
+  const currentItemId = session.currentItemId ?? session.performedSets?.at(-1)?.itemId;
+  const currentIndex = entries.findIndex(entry => entry.item.id === currentItemId);
+  return { entries, currentIndex: Math.max(0, currentIndex) };
 }
 
 export function isTrainingSession(value: unknown): value is TrainingSession {

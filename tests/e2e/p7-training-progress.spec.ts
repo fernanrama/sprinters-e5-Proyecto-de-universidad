@@ -169,6 +169,31 @@ test("SW-002: al recuperar una sesión antigua conserva el ejercicio donde se re
   await expect(first.getByRole("timer")).toHaveCount(0);
 });
 
+test("HU13: al recuperar la última prevista de una sesión antigua permite añadir una extra", async ({ page, request }) => {
+  const [routine] = await (await request.get("/api/routines")).json() as Routine[];
+  const [first, second] = routine.items;
+  expect((await request.put(`/api/routines/${routine.id}`, {
+    data: { ...routine, items: [{ ...first, sets: 1, parameters: { restSeconds: 0 } }, second] },
+  })).ok()).toBe(true);
+  expect((await request.post("/api/sessions", { data: { routineId: routine.id } })).status()).toBe(201);
+  expect((await request.post("/api/sessions/active/sets", {
+    data: { itemId: first.id, repetitions: 10, weightKg: 20, rpe: 7 },
+  })).status()).toBe(201);
+
+  await page.goto("/#/rutinas/sesion");
+  const current = currentExercise(page);
+  await expect(current.getByRole("heading", { name: "Sentadilla", exact: true })).toBeVisible();
+  await current.getByRole("button", { name: "Añadir una serie más" }).press("Enter");
+  await expect(current.getByText("Actual · Serie extra 2")).toBeVisible();
+  await saveSeries(page);
+  await current.getByRole("button", { name: "Continuar al siguiente ejercicio" }).press("Enter");
+  await page.reload();
+  await expect(current.getByRole("heading", { name: /^Remo/, level: 3 })).toBeVisible();
+  const stored: TrainingSession = await (await request.get("/api/sessions/active")).json();
+  expect(stored.performedSets?.map(({ itemId, setNumber }) => [itemId, setNumber]))
+    .toEqual([[first.id, 1], [first.id, 2]]);
+});
+
 test("HU13: recorre A1, A2, A3 y A4 extra, B1, B2 y B3 y conserva el progreso", async ({ page, request }) => {
   const [routine] = await (await request.get("/api/routines")).json() as Routine[];
   const [a, b] = routine.items;
