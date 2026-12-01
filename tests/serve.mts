@@ -5,7 +5,8 @@ import { pathToFileURL } from "node:url";
 import { createApp } from "../api/src/app.js";
 
 // Browser tests use the real API, but never the user's routines.local.json.
-const directory = await mkdtemp(join(tmpdir(), "healthy-life-p0-"));
+const suppliedDirectory = process.env.HEALTHY_LIFE_TEST_DIRECTORY;
+const directory = suppliedDirectory ?? await mkdtemp(join(tmpdir(), "healthy-life-p0-"));
 const app = createApp({
   webDirectory: resolve("web/dist"),
   catalogFile: pathToFileURL(resolve(process.env.HEALTHY_LIFE_TEST_CATALOG ?? "api/data/exercises.json")),
@@ -16,11 +17,14 @@ const app = createApp({
 });
 const server = app.listen(Number(process.env.HEALTHY_LIFE_TEST_PORT ?? 3107), "127.0.0.1", () => {
   const address = server.address();
-  if (address && typeof address !== "string") console.log(`HEALTHY_LIFE_TEST_URL=http://127.0.0.1:${address.port}`);
+  if (address && typeof address !== "string") {
+    console.log(`HEALTHY_LIFE_TEST_URL=http://127.0.0.1:${address.port}`);
+    process.send?.(address.port);
+  }
 });
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.on(signal, () => server.close(async () => {
-    await rm(directory, { recursive: true, force: true });
+    if (!suppliedDirectory) await rm(directory, { recursive: true, force: true });
     process.exit(0);
   }));
 }

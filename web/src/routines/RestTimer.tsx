@@ -4,6 +4,9 @@ import "./rest-timer.css";
 export interface RestTimerProps {
   exerciseName: string;
   configuredSeconds?: number;
+  autoStart?: boolean;
+  onRestStarted?: () => void;
+  onRestEnded?: () => void;
 }
 
 export function formatTime(totalSeconds: number): string {
@@ -33,7 +36,7 @@ function playBeep() {
   }
 }
 
-export function RestTimer({ exerciseName, configuredSeconds }: RestTimerProps) {
+export function RestTimer({ exerciseName, configuredSeconds, autoStart, onRestStarted, onRestEnded }: RestTimerProps) {
   const hasConfigured = configuredSeconds !== undefined && configuredSeconds > 0;
   const initialValue = hasConfigured ? configuredSeconds : 60;
 
@@ -63,14 +66,10 @@ export function RestTimer({ exerciseName, configuredSeconds }: RestTimerProps) {
     return () => clearTimer();
   }, [clearTimer]);
 
-  const handleStart = useCallback(() => {
+  const startCountdown = useCallback((seconds: number) => {
     clearTimer();
-    const isRestart = status === "finished" || remainingSeconds <= 0;
-    const secondsToRun = isRestart ? initialSeconds : remainingSeconds;
-    if (isRestart) {
-      setRemainingSeconds(initialSeconds);
-    }
-    const target = Date.now() + secondsToRun * 1000;
+    setRemainingSeconds(seconds);
+    const target = Date.now() + seconds * 1000;
     endTimeRef.current = target;
     setStatus("running");
 
@@ -83,9 +82,19 @@ export function RestTimer({ exerciseName, configuredSeconds }: RestTimerProps) {
         setStatus("finished");
         endTimeRef.current = null;
         playBeep();
+        onRestEnded?.();
       }
     }, 250);
-  }, [clearTimer, initialSeconds, remainingSeconds, status]);
+  }, [clearTimer, onRestEnded]);
+
+  useEffect(() => {
+    if (autoStart && hasConfigured) startCountdown(initialValue);
+  }, [autoStart, hasConfigured, initialValue, startCountdown]);
+
+  const handleStart = () => {
+    startCountdown(status === "finished" || remainingSeconds <= 0 ? initialSeconds : remainingSeconds);
+    onRestStarted?.();
+  };
 
   const handlePause = useCallback(() => {
     if (status !== "running") return;
@@ -103,14 +112,8 @@ export function RestTimer({ exerciseName, configuredSeconds }: RestTimerProps) {
     endTimeRef.current = null;
     setStatus("idle");
     setRemainingSeconds(initialSeconds);
-  }, [clearTimer, initialSeconds]);
-
-  const handleReset = useCallback(() => {
-    clearTimer();
-    endTimeRef.current = null;
-    setStatus("idle");
-    setRemainingSeconds(initialSeconds);
-  }, [clearTimer, initialSeconds]);
+    if (status === "running" || status === "paused") onRestEnded?.();
+  }, [clearTimer, initialSeconds, onRestEnded, status]);
 
   const handleAdjust = useCallback((delta: number) => {
     setRemainingSeconds(prev => {
@@ -198,7 +201,7 @@ export function RestTimer({ exerciseName, configuredSeconds }: RestTimerProps) {
             <button
               type="button"
               className="routine-secondary rest-timer-btn"
-              onClick={handleReset}
+              onClick={handleStop}
               aria-label={`Reiniciar descanso para ${exerciseName}`}
             >
               Reiniciar
@@ -227,7 +230,7 @@ export function RestTimer({ exerciseName, configuredSeconds }: RestTimerProps) {
             <button
               type="button"
               className="routine-secondary rest-timer-btn"
-              onClick={handleReset}
+              onClick={handleStop}
               aria-label={`Reiniciar descanso para ${exerciseName}`}
             >
               Reiniciar
@@ -248,7 +251,7 @@ export function RestTimer({ exerciseName, configuredSeconds }: RestTimerProps) {
             <button
               type="button"
               className="routine-secondary rest-timer-btn"
-              onClick={handleReset}
+              onClick={handleStop}
               aria-label={`Reiniciar descanso para ${exerciseName}`}
             >
               Reiniciar

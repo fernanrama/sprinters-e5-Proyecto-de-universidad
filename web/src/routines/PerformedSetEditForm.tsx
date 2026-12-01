@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { PerformedSet } from "../../../shared/performedSets";
 import { ApiError, correctPerformedSet, isConnectionFailure, SET_SAVE_TIMEOUT_MS } from "./api";
 import { SetFields } from "./SetFields";
-import { formatSetNumber, SET_FIELDS, validateSetDraft, type SetDraft, type SetErrors } from "./setValidation";
+import { formatSetNumber, SET_FIELDS, switchEffortScale, validateSetDraft, type EffortScale, type SetDraft, type SetErrors } from "./setValidation";
 
 function describeFailure(reason: unknown): string {
   // PUT es idempotente: reintentar no duplica aunque el servidor hubiera llegado a guardar.
@@ -18,9 +18,10 @@ function describeFailure(reason: unknown): string {
 
 // HU14 · SCRUM-57: formulario para corregir una serie ya registrada.
 // Se abre con los valores guardados y valida con los mismos límites que el registro (HU03).
-export function PerformedSetEditForm({ set, exerciseName, onCorrected, onCancel }: {
+export function PerformedSetEditForm({ set, exerciseName, effortRequired, onCorrected, onCancel }: {
   set: PerformedSet;
   exerciseName: string;
+  effortRequired: boolean;
   onCorrected: (set: PerformedSet) => void;
   onCancel: () => void;
 }) {
@@ -28,9 +29,10 @@ export function PerformedSetEditForm({ set, exerciseName, onCorrected, onCancel 
   const [draft, setDraft] = useState<SetDraft>(() => ({
     repetitions: String(set.repetitions),
     weightKg: formatSetNumber(set.weightKg),
-    rpe: formatSetNumber(set.rpe),
+    rpe: set.rpe === undefined ? "" : formatSetNumber(set.rpe),
   }));
   const [errors, setErrors] = useState<SetErrors>({});
+  const [effortScale, setEffortScale] = useState<EffortScale>("RPE");
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const savingRef = useRef(false);
@@ -44,7 +46,7 @@ export function PerformedSetEditForm({ set, exerciseName, onCorrected, onCancel 
 
   const submit = async () => {
     if (savingRef.current) return;
-    const result = validateSetDraft(draft);
+    const result = validateSetDraft(draft, effortScale, effortRequired);
     if ("errors" in result) {
       setErrors(result.errors);
       const first = SET_FIELDS.find(field => result.errors[field]);
@@ -75,7 +77,13 @@ export function PerformedSetEditForm({ set, exerciseName, onCorrected, onCancel 
     onSubmit={event => { event.preventDefault(); void submit(); }}
     onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); onCancel(); } }}>
     <h4 id={`${id}-title`}>Corregir serie {set.setNumber}</h4>
-    <SetFields idPrefix={id} labelSuffix={`de la ${label}`} draft={draft} errors={errors}
+    <SetFields idPrefix={id} labelSuffix={`de la ${label}`} draft={draft} errors={errors} effortScale={effortScale} effortRequired={effortRequired}
+      readOnly={saving}
+      onEffortScaleChange={scale => {
+        setDraft(current => ({ ...current, rpe: switchEffortScale(current.rpe, effortScale) }));
+        setErrors(current => ({ ...current, rpe: undefined }));
+        setEffortScale(scale);
+      }}
       onChange={(field, value) => {
         setDraft(current => ({ ...current, [field]: value }));
         setErrors(current => ({ ...current, [field]: undefined }));

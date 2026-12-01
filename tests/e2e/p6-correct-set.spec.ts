@@ -1,10 +1,11 @@
-import { test, expect, type Page, type APIRequestContext } from "@playwright/test";
+import { expect, type Page, type APIRequestContext } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import type { PerformedSet } from "../../shared/performedSets";
 import type { TrainingSession } from "../../shared/trainingSessions";
+import { test } from "./session-fixture";
 
 // HU14 · SCRUM-57: corregir una serie registrada.
-// Comparte servidor con el resto de specs: cada prueba registra su propia serie por la API y trabaja sobre ella.
+// Cada prueba registra su propia serie por la API y trabaja sobre ella.
 
 const CORRECT_URL = "**/api/sessions/active/sets/*";
 

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { isPerformedSet, isPerformedSetCorrection, isPerformedSetInput, isValidSetValue } from "../../shared/performedSets.js";
-import { isTrainingSession } from "../../shared/trainingSessions.js";
+import { isTrainingSession, sessionProgress, type TrainingSession } from "../../shared/trainingSessions.js";
 
 const input = { itemId: "item-1", repetitions: 8, weightKg: 62.5, rpe: 8.5 };
 
@@ -45,6 +45,25 @@ test("HU03: las sesiones guardadas antes de HU03 siguen siendo válidas", () => 
   assert.equal(isTrainingSession({ ...session, performedSets: [{ ...set, itemId: "otro" }] }), false);
   assert.equal(isTrainingSession({ ...session, performedSets: [set, set] }), false, "ids duplicados");
   assert.equal(isTrainingSession({ ...session, performedSets: {} }), false);
+});
+
+test("HU13: distingue dos entradas del mismo ejercicio y recupera sesiones anteriores", () => {
+  const first = { id: "item-1", exerciseId: "sentadilla", exerciseName: "Sentadilla", sets: 2, repetitions: 10 };
+  const second = { ...first, id: "item-2", sets: 3 };
+  const session: TrainingSession = {
+    id: "legacy", startedAt: "2026-11-28T17:00:00.000Z",
+    routine: { id: "r-1", name: "Fuerza", version: 1, items: [first, second] },
+  };
+  assert.equal(isTrainingSession(session), true);
+  const initial = sessionProgress(session);
+  assert.equal(initial.currentIndex, 0);
+  assert.deepEqual(initial.entries.map(({ item, nextSetNumber }) => [item.id, item.sets, nextSetNumber]),
+    [["item-1", 2, 1], ["item-2", 3, 1]]);
+  const set = { ...input, id: "set-1", setNumber: 1, recordedAt: "2026-11-28T18:00:00.000Z" };
+  const after = sessionProgress({ ...session, performedSets: [set] });
+  assert.deepEqual(after.entries.map(({ nextSetNumber, sets }) => [nextSetNumber, sets.length]), [[2, 1], [1, 0]]);
+  assert.equal(after.currentIndex, 0);
+  assert.equal(isTrainingSession({ ...session, currentItemId: "no-existe" }), false);
 });
 
 test("HU14: la corrección solo admite repeticiones, peso y RPE válidos", () => {

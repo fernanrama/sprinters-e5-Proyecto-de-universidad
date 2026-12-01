@@ -132,6 +132,10 @@
   color: var(--color-muted);
 }
 
+.performed-set-scale {
+  margin-top: 6px;
+}
+
 .training-exercises .performed-set-error {
   margin: 4px 0 0;
   font-size: 0.875rem;
