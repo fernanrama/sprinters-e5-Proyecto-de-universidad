@@ -1,12 +1,12 @@
 import type { PerformedSetField } from "../../../shared/performedSets";
-import { RIR_HINT, SET_FIELDS, SET_HINTS, type EffortScale, type SetDraft, type SetErrors } from "./setValidation";
+import { formatPlannedEffort, RIR_HINT, SET_FIELDS, SET_HINTS, type EffortScale, type SetDraft, type SetErrors } from "./setValidation";
 
 const LABELS = { repetitions: "Repeticiones", weightKg: "Peso (kg)" };
 const INPUT_MODES: Record<PerformedSetField, "numeric" | "decimal"> = { repetitions: "numeric", weightKg: "decimal", rpe: "decimal" };
 
 // HU03 · SCRUM-124 y HU14 · SCRUM-57: campos de repeticiones, peso y RPE con pista y error por campo.
 // Se comparten entre el formulario de registro y el de corrección para que se comporten igual.
-export function SetFields({ idPrefix, labelSuffix, draft, errors, readOnly, onChange, effortScale, effortRequired, onEffortScaleChange }: {
+export function SetFields({ idPrefix, labelSuffix, draft, errors, readOnly, onChange, effortScale, effortRequired, plannedRir, onEffortScaleChange }: {
   idPrefix: string;
   /** Texto oculto que completa la etiqueta para lectores de pantalla, p. ej. «de Sentadilla». */
   labelSuffix: string;
@@ -16,6 +16,7 @@ export function SetFields({ idPrefix, labelSuffix, draft, errors, readOnly, onCh
   onChange: (field: PerformedSetField, value: string) => void;
   effortScale: EffortScale;
   effortRequired: boolean;
+  plannedRir?: number;
   onEffortScaleChange: (scale: EffortScale) => void;
 }) {
   return <div className="performed-set-fields">
@@ -30,6 +31,7 @@ export function SetFields({ idPrefix, labelSuffix, draft, errors, readOnly, onCh
       <p id={`${idPrefix}-${field}-hint`} className="performed-set-hint">
         {field === "rpe" && !effortRequired && "Opcional · "}
         {field === "rpe" && effortScale === "RIR" ? RIR_HINT : SET_HINTS[field]}
+        {field === "rpe" && plannedRir !== undefined && <><br />Previsto: {formatPlannedEffort(plannedRir)}</>}
       </p>
       {errors[field] && <p id={`${idPrefix}-${field}-error`} className="performed-set-error">{errors[field]}</p>}
       {field === "rpe" && <button type="button" className="routine-secondary performed-set-scale"

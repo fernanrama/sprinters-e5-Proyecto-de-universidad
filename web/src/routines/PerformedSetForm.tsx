@@ -4,7 +4,7 @@ import type { TrainingSession } from "../../../shared/trainingSessions";
 import { ApiError, isConnectionFailure, loadActiveSession, recordPerformedSet, SET_SAVE_TIMEOUT_MS } from "./api";
 import "./performed-sets.css";
 import { SetFields } from "./SetFields";
-import { formatSetNumber, SET_FIELDS, switchEffortScale, validateSetDraft, type EffortScale, type SetDraft, type SetErrors, type SetValues } from "./setValidation";
+import { formatRecordedEffort, formatSetNumber, SET_FIELDS, switchEffortScale, validateSetDraft, type EffortScale, type SetDraft, type SetErrors, type SetValues } from "./setValidation";
 
 type SessionItem = TrainingSession["routine"]["items"][number];
 
@@ -81,7 +81,8 @@ export function PerformedSetForm({ item, sets, sessionId, setNumber, onSaved, on
         const existing = session.performedSets?.find(set =>
           set.id === operation.id && set.itemId === item.id && set.setNumber === setNumber);
         if (existing) {
-          onSaved(existing, `La serie ${setNumber} de ${item.exerciseName} ya se había guardado.`, session);
+          const effort = existing.rpe === undefined ? "" : `: ${formatRecordedEffort(existing.rpe)}`;
+          onSaved(existing, `La serie ${setNumber} de ${item.exerciseName} ya se había guardado${effort}.`, session);
           return;
         }
       }
@@ -90,7 +91,7 @@ export function PerformedSetForm({ item, sets, sessionId, setNumber, onSaved, on
       }, AbortSignal.timeout(SET_SAVE_TIMEOUT_MS));
       onSaved(saved, `Serie ${saved.setNumber} de ${item.exerciseName} guardada: ${saved.repetitions} repeticiones, ` +
         `${saved.weightKg ? `${formatSetNumber(saved.weightKg)} kg` : "peso corporal"}` +
-        `${saved.rpe === undefined ? "" : `, RPE ${formatSetNumber(saved.rpe)}`}.`);
+        `${saved.rpe === undefined ? "" : `, ${formatRecordedEffort(saved.rpe)}`}.`);
     } catch (reason) {
       const changed = reason instanceof ApiError && reason.status === 409;
       const uncertain = !changed && (retry || isConnectionFailure(reason) ||
@@ -110,6 +111,7 @@ export function PerformedSetForm({ item, sets, sessionId, setNumber, onSaved, on
     ref={formRef} aria-busy={saving || undefined} onSubmit={event => { event.preventDefault(); void submit(); }}>
     <h4 id={`${id}-title`}>Registrar serie {setNumber}</h4>
     <SetFields idPrefix={id} labelSuffix={`de ${item.exerciseName}`} draft={draft} errors={errors} effortScale={effortScale} effortRequired={effortRequired}
+      plannedRir={setNumber <= item.sets ? item.parameters?.rir : undefined}
       readOnly={locked || navigationPending}
       onEffortScaleChange={scale => {
         setDraft(current => ({ ...current, rpe: switchEffortScale(current.rpe, effortScale) }));

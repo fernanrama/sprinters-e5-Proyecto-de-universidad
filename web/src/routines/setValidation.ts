@@ -92,8 +92,12 @@ export function validateSetDraft(draft: SetDraft, effortScale: EffortScale, effo
   return Object.keys(errors).length ? { errors } : { values: values as SetValues };
 }
 
-/** RPE aproximado que corresponde al RIR planificado (RPE ≈ 10 − RIR). */
-export function plannedRpe(rir: number | undefined): number | undefined {
-  if (rir === undefined) return undefined;
-  return Math.min(rpe.max, Math.max(rpe.min, rpe.max - rir));
+export function formatRecordedEffort(recordedRpe: number): string {
+  return `RPE ${formatSetNumber(recordedRpe)} (≈ RIR ${formatSetNumber(rpe.max - recordedRpe)})`;
+}
+
+export function formatPlannedEffort(plannedRir: number): string {
+  const label = `RIR ${formatSetNumber(plannedRir)}`;
+  const equivalent = rpe.max - plannedRir;
+  return equivalent >= rpe.min ? `${label} (≈ RPE ${formatSetNumber(equivalent)})` : label;
 }

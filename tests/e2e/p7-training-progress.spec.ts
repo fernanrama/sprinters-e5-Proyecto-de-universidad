@@ -82,8 +82,9 @@ test("SW-002: permite introducir y corregir el esfuerzo en RIR", async ({ page, 
   await page.goto("/#/rutinas");
   await page.getByRole("button", { name: /Iniciar sesión.*Fuerza/ }).press("Enter");
   const current = currentExercise(page);
-  await expect(current.getByText("RIR: 2", { exact: true })).toBeVisible();
+  await expect(current.getByText("RIR previsto: 2", { exact: true })).toBeVisible();
   const form = current.getByRole("form", { name: "Registrar serie 1" });
+  await expect(form.getByRole("textbox", { name: /^RPE/ })).toHaveAccessibleDescription(/Previsto: RIR 2 \(≈ RPE 8\)/);
   await form.getByRole("textbox", { name: /^Peso/ }).fill("40");
   await form.getByRole("button", { name: "Usar RIR" }).press("Enter");
   const rir = form.getByRole("textbox", { name: /^RIR/ });
@@ -93,9 +94,17 @@ test("SW-002: permite introducir y corregir el esfuerzo en RIR", async ({ page, 
   await expect(rir).toHaveAccessibleDescription(/El RIR debe estar entre 0 y 9/);
   await rir.fill("2,5");
   await form.getByRole("button", { name: /^Guardar serie/ }).press("Enter");
+  await expect(page.getByRole("status").filter({ hasText: /guardada.*RPE 7,5 \(≈ RIR 2,5\)/ })).toBeVisible();
+  const effortCell = current.getByRole("cell", { name: /RPE 7,5 \(≈ RIR 2,5\).*Previsto: RIR 2/ });
+  await expect(effortCell).toBeVisible();
+  const recorded: TrainingSession = await (await request.get("/api/sessions/active")).json();
+  expect(recorded.performedSets).toMatchObject([{ itemId: routine.items[0].id, rpe: 7.5 }]);
+  expect(recorded.performedSets?.[0]).not.toHaveProperty("rir");
   await current.getByRole("button", { name: /^Detener descanso/ }).press("Enter");
   await expect(current.getByRole("form", { name: "Registrar serie 2" }).getByRole("textbox", { name: /^RIR/ }))
     .toHaveValue("2,5");
+  await page.reload();
+  await expect(effortCell).toBeVisible();
   await current.getByRole("button", { name: "Corregir serie 1 de Sentadilla" }).click();
   const correction = current.getByRole("form", { name: "Corregir serie 1" });
   await correction.getByRole("button", { name: "Usar RIR" }).press("Enter");
@@ -103,7 +112,8 @@ test("SW-002: permite introducir y corregir el esfuerzo en RIR", async ({ page, 
   await expect(correctedRir).toHaveValue("2,5");
   await correctedRir.fill("0");
   await correction.getByRole("button", { name: /^Guardar corrección/ }).press("Enter");
-  await expect(current.getByRole("status").filter({ hasText: /corregida.*RPE 10/ })).toBeVisible();
+  await expect(current.getByRole("status").filter({ hasText: /corregida.*RPE 10 \(≈ RIR 0\)/ })).toBeVisible();
+  await expect(current.getByRole("cell", { name: /RPE 10 \(≈ RIR 0\).*Previsto: RIR 2/ })).toBeVisible();
   const stored: TrainingSession = await (await request.get("/api/sessions/active")).json();
   expect(stored.performedSets).toMatchObject([{ itemId: routine.items[0].id, rpe: 10 }]);
 });

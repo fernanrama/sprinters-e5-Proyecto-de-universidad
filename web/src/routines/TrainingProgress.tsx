@@ -149,7 +149,7 @@ export function TrainingProgress({ initialSession }: { initialSession: TrainingS
               {skippedCount > 0 && <> · {skippedCount} {skippedCount === 1 ? "omitida" : "omitidas"}</>}
               {" · "}{pending} {pending === 1 ? "pendiente" : "pendientes"}</p>
             {index >= currentIndex && item.parameters?.restSeconds !== undefined && <p>Descanso: {item.parameters.restSeconds} s</p>}
-            {item.parameters?.rir !== undefined && <p>RIR: {item.parameters.rir}</p>}
+            {item.parameters?.rir !== undefined && <p>RIR previsto: {item.parameters.rir}</p>}
             <PerformedSetsTable item={item} sets={sets} skipped={skipped} onCorrected={replacePerformedSet} />
             {isCurrent && !resting && (planned || extraRequested) &&
               <PerformedSetForm key={nextSetNumber} item={item} sets={sets} sessionId={session.id}

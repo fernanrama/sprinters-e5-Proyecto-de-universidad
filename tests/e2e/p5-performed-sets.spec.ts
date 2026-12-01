@@ -69,9 +69,9 @@ test.describe("HU03 · Registrar una serie realizada", () => {
     await expect(row).toContainText("8 (previstas 10)");
     await expect(row).toContainText("2 menos");
     await expect(row).toContainText("62,5 kg");
-    await expect(row).toContainText("9 (previsto ≈ 8)");
+    await expect(row).toContainText("RPE 9 (≈ RIR 1) Previsto: RIR 2 (≈ RPE 8)");
     await expect(page.locator(".performed-set-status"))
-      .toHaveText(`Serie ${count + 1} de Sentadilla guardada: 8 repeticiones, 62,5 kg, RPE 9.`);
+      .toHaveText(`Serie ${count + 1} de Sentadilla guardada: 8 repeticiones, 62,5 kg, RPE 9 (≈ RIR 1).`);
     await expect(squat.getByRole("heading", { name: `Registrar serie ${count + 2}` })).toBeVisible();
     expect(await page.evaluate(() => (window as unknown as { hu03NoReload?: boolean }).hu03NoReload)).toBe(true);
     // El resto de la sesión no cambia: siguen siendo dos ejercicios.
@@ -180,11 +180,13 @@ test.describe("HU03 · Registrar una serie realizada", () => {
     await row.getByRole("textbox", { name: /^RPE de Sentadilla/ }).fill("9,5");
     await row.getByRole("button", { name: /^Guardar serie de Sentadilla/ }).click();
     await expect(row.getByRole("alert")).toContainText("no se ha podido confirmar el guardado");
+    await expect(row.getByRole("rowheader", { name: String(count + 1), exact: true })).toHaveCount(0);
 
     loseResponse = false;
     await row.getByRole("button", { name: /^Reintentar guardar serie de Sentadilla/ }).click();
     await expect(row.getByRole("alert")).toHaveCount(0);
     await expect(page.locator(".performed-set-status")).toContainText(`La serie ${count + 1} de Sentadilla ya se había guardado`);
+    await expect(page.locator(".performed-set-status")).toContainText("RPE 9,5 (≈ RIR 0,5)");
     await expect(row.getByRole("rowheader", { name: String(count + 1), exact: true })).toHaveCount(1);
     await expect(row.getByRole("rowheader", { name: String(count + 2), exact: true })).toHaveCount(0);
     const stored = ((await (await request.get("/api/sessions/active")).json()) as TrainingSession).performedSets ?? [];

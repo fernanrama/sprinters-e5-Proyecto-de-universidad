@@ -18,10 +18,11 @@ function describeFailure(reason: unknown): string {
 
 // HU14 · SCRUM-57: formulario para corregir una serie ya registrada.
 // Se abre con los valores guardados y valida con los mismos límites que el registro (HU03).
-export function PerformedSetEditForm({ set, exerciseName, effortRequired, onCorrected, onCancel }: {
+export function PerformedSetEditForm({ set, exerciseName, effortRequired, plannedRir, onCorrected, onCancel }: {
   set: PerformedSet;
   exerciseName: string;
   effortRequired: boolean;
+  plannedRir?: number;
   onCorrected: (set: PerformedSet) => void;
   onCancel: () => void;
 }) {
@@ -78,6 +79,7 @@ export function PerformedSetEditForm({ set, exerciseName, effortRequired, onCorr
     onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); onCancel(); } }}>
     <h4 id={`${id}-title`}>Corregir serie {set.setNumber}</h4>
     <SetFields idPrefix={id} labelSuffix={`de la ${label}`} draft={draft} errors={errors} effortScale={effortScale} effortRequired={effortRequired}
+      plannedRir={plannedRir}
       readOnly={saving}
       onEffortScaleChange={scale => {
         setDraft(current => ({ ...current, rpe: switchEffortScale(current.rpe, effortScale) }));

@@ -64,7 +64,6 @@
   white-space: nowrap;
 }
 
-.training-exercises .performed-sets-note,
 .training-exercises .performed-sets-empty {
   margin: 6px 0 0;
   color: var(--color-muted);
@@ -185,6 +184,9 @@
   }
   .performed-set-fields {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .performed-set-field:last-child {
+    grid-column: 1 / -1;
   }
   .routines-workspace .performed-set-form button[type="submit"] {
     width: 100%;

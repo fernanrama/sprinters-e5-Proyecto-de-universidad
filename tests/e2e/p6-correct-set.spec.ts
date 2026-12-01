@@ -80,7 +80,7 @@ test.describe("HU14 · Corregir una serie registrada", () => {
     await expect(setRow).not.toContainText("80");
     await expect(setRow).toContainText("Corregida");
     await expect(row.locator(".performed-set-correction-status"))
-      .toHaveText(`Serie ${n} de Sentadilla corregida: 8 repeticiones, 60 kg, RPE 8,5.`);
+      .toHaveText(`Serie ${n} de Sentadilla corregida: 8 repeticiones, 60 kg, RPE 8,5 (≈ RIR 1,5).`);
     await expect(open).toBeFocused();
 
     const stored = await storedSet(request, wrong.id);

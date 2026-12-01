@@ -2,7 +2,7 @@ import { Fragment, useRef, useState } from "react";
 import type { PerformedSet } from "../../../shared/performedSets";
 import type { TrainingSession } from "../../../shared/trainingSessions";
 import { PerformedSetEditForm } from "./PerformedSetEditForm";
-import { formatSetNumber, plannedRpe } from "./setValidation";
+import { formatPlannedEffort, formatRecordedEffort, formatSetNumber } from "./setValidation";
 
 type SessionItem = TrainingSession["routine"]["items"][number];
 
@@ -33,8 +33,8 @@ export function PerformedSetsTable({ item, sets, skipped, onCorrected }: {
 
   if (!sets.length && !skipped.length) return <p className="performed-sets-empty">Aún no has registrado series de este ejercicio.</p>;
 
-  const rir = item.parameters?.rir;
-  const expectedRpe = plannedRpe(rir);
+  const plannedRir = item.parameters?.rir;
+  const plannedEffort = plannedRir === undefined ? undefined : formatPlannedEffort(plannedRir);
   const rows = [
     ...sets.map(set => ({ setNumber: set.setNumber, set })),
     ...skipped.map(range => ({ setNumber: range.setNumber, range })),
@@ -48,7 +48,7 @@ export function PerformedSetsTable({ item, sets, skipped, onCorrected }: {
           <th scope="col">Serie</th>
           <th scope="col">Repeticiones</th>
           <th scope="col">Peso</th>
-          <th scope="col">RPE</th>
+          <th scope="col">Esfuerzo</th>
           <th scope="col"><span className="sr-only">Acciones</span></th>
         </tr>
       </thead>
@@ -79,9 +79,9 @@ export function PerformedSetsTable({ item, sets, skipped, onCorrected }: {
               {set.weightKg ? `${formatSetNumber(set.weightKg)} kg` : "Peso corporal"}
             </span></td>
             <td>
-              <span className="performed-set-real">{set.rpe === undefined ? "Sin registrar" : formatSetNumber(set.rpe)}</span>
-              {!extra && expectedRpe !== undefined && <>{" "}
-                <span className="performed-set-planned">(previsto ≈ {formatSetNumber(expectedRpe)})</span>
+              <span className="performed-set-real">{set.rpe === undefined ? "Sin registrar" : formatRecordedEffort(set.rpe)}</span>
+              {!extra && plannedEffort !== undefined && <>{" "}
+                <span className="performed-set-planned">Previsto: {plannedEffort}</span>
               </>}
             </td>
             <td className="performed-set-row-actions">
@@ -95,12 +95,13 @@ export function PerformedSetsTable({ item, sets, skipped, onCorrected }: {
           </tr>
           {editingId === set.id && <tr className="performed-set-edit-row">
             <td colSpan={5}>
-              <PerformedSetEditForm set={set} exerciseName={item.exerciseName} effortRequired={rir !== undefined}
+              <PerformedSetEditForm set={set} exerciseName={item.exerciseName} effortRequired={plannedRir !== undefined}
+                plannedRir={extra ? undefined : plannedRir}
                 onCorrected={corrected => {
                   onCorrected(corrected);
                   setNotice(`Serie ${corrected.setNumber} de ${item.exerciseName} corregida: ${corrected.repetitions} repeticiones, ` +
                     `${corrected.weightKg ? `${formatSetNumber(corrected.weightKg)} kg` : "peso corporal"}` +
-                    `${corrected.rpe === undefined ? "" : `, RPE ${formatSetNumber(corrected.rpe)}`}.`);
+                    `${corrected.rpe === undefined ? "" : `, ${formatRecordedEffort(corrected.rpe)}`}.`);
                   closeEditor(set.id);
                 }}
                 onCancel={() => { setNotice(""); closeEditor(set.id); }} />
@@ -118,8 +119,5 @@ export function PerformedSetsTable({ item, sets, skipped, onCorrected }: {
       </button>)}
     </div>
     <p role="status" aria-live="polite" aria-atomic="true" className="performed-set-correction-status">{notice}</p>
-    {rir !== undefined && sets.some(set => set.setNumber <= item.sets) && <p className="performed-sets-note">
-      RPE previsto según el RIR planificado: RIR {formatSetNumber(rir)} ≈ RPE {formatSetNumber(expectedRpe ?? 0)}.
-    </p>}
   </div>;
 }
