@@ -404,6 +404,41 @@ const putJson = (body: unknown) => ({
   method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
 });
 
+test("HU13: entradas del mismo ejercicio avanzan por separado según la rutina de la sesión", async t => {
+  const { origin, original, routinesFile, put, recordSet, stop, serve } = await setupSession(t);
+  const routine = original[0];
+  const first = { ...routine.items[0], sets: 1 };
+  const second = { ...first, id: "legacy-copy", sets: 2, repetitions: 6 };
+  await writeFile(routinesFile, JSON.stringify([{ ...routine, items: [first, second] }]));
+  const started = await fetch(`${origin}/sessions`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ routineId: routine.id, guided: true }),
+  });
+  assert.equal(started.status, 201);
+  const session = await started.json();
+  assert.equal(session.currentItemId, first.id);
+
+  assert.equal((await put({ ...routine, items: [{ ...second, sets: 1 }, routine.items[1]] })).status, 200);
+  const submit = (itemId: string, setNumber: number, submission: number) => recordSet({
+    sessionId: session.id, itemId, setNumber, submissionId: submission.toString(16).padStart(32, "0"),
+    repetitions: 6, weightKg: 20, rpe: 7,
+  });
+  assert.equal((await submit(second.id, 1, 1)).status, 409);
+  assert.equal((await submit(first.id, 1, 2)).status, 201);
+  assert.equal((await fetch(`${origin}/sessions/active/progress`,
+    putJson({ sessionId: session.id, itemId: first.id, setNumber: 1 }))).status, 200);
+  assert.equal((await submit(second.id, 1, 3)).status, 201);
+  assert.equal((await submit(second.id, 2, 4)).status, 201);
+
+  await stop();
+  const restarted = await serve();
+  const recovered = await (await fetch(`${restarted.origin}/sessions/active`)).json();
+  assert.deepEqual(recovered.routine.items.map(({ id, sets }: { id: string; sets: number }) => [id, sets]),
+    [[first.id, 1], [second.id, 2]]);
+  assert.deepEqual(recovered.performedSets.map(({ itemId, setNumber }: { itemId: string; setNumber: number }) => [itemId, setNumber]),
+    [[first.id, 1], [second.id, 1], [second.id, 2]]);
+});
+
 test("SW-002: saltar conserva los ordinales y el guardado final avanza en la misma escritura", async t => {
   const { origin, original, recordSet, stop, serve } = await setupSession(t);
   const [a, b] = original[0].items;
