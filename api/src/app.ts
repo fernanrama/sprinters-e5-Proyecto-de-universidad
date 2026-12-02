@@ -171,6 +171,19 @@ export function createApp(options: {
     response.set("Cache-Control", "no-store").json(await trainingSessions.read());
   });
 
+  router.get("/sessions/history", async (_request, response) => {
+    response.set("Cache-Control", "no-store").json(await trainingSessions.readHistory());
+  });
+
+  router.post("/sessions/active/complete", async (request, response) => {
+    const sessionId: unknown = request.body?.sessionId;
+    if (typeof sessionId !== "string" || !sessionId.trim()) {
+      throw new RoutineError(400, "La sesión que quieres finalizar no es válida.");
+    }
+    const session = await trainingSessions.complete(sessionId);
+    response.set("Cache-Control", "no-store").json(session);
+  });
+
   // HU03 · SCRUM-123: registrar una serie realizada en la sesión activa.
   router.post("/sessions/active/sets", async (request, response) => {
     const body: unknown = request.body;

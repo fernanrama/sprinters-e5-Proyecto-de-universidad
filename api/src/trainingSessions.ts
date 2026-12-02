@@ -16,22 +16,50 @@ function requirePlannedEffort(plannedRir: number | undefined, recordedRpe: numbe
 export function createTrainingSessionStore(file: URL) {
   const path = fileURLToPath(file);
 
-  async function read(): Promise<TrainingSession | null> {
+  type StoredSessions = { activeSession: TrainingSession | null; completedSessions: TrainingSession[] };
+
+  async function readStore(): Promise<StoredSessions> {
     let raw: string;
     try {
       raw = await readFile(path, "utf8");
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return { activeSession: null, completedSessions: [] };
       throw error;
     }
-    const session: unknown = JSON.parse(raw);
-    if (!isTrainingSession(session)) throw new Error("Archivo de sesión de entrenamiento inválido.");
-    return session;
+    const stored: unknown = JSON.parse(raw);
+    if (isTrainingSession(stored)) {
+      if (stored.status === "completed") throw new Error("Archivo de sesión de entrenamiento inválido.");
+      return { activeSession: stored, completedSessions: [] };
+    }
+    if (typeof stored !== "object" || stored === null || Array.isArray(stored)) {
+      throw new Error("Archivo de sesión de entrenamiento inválido.");
+    }
+    const { activeSession, completedSessions } = stored as Record<string, unknown>;
+    if ((activeSession !== null && (!isTrainingSession(activeSession) || activeSession.status === "completed")) ||
+      !Array.isArray(completedSessions) ||
+      !completedSessions.every(session => isTrainingSession(session) && session.status === "completed")) {
+      throw new Error("Archivo de sesión de entrenamiento inválido.");
+    }
+    return { activeSession: activeSession as TrainingSession | null, completedSessions: completedSessions as TrainingSession[] };
+  }
+
+  async function read(): Promise<TrainingSession | null> {
+    return (await readStore()).activeSession;
+  }
+
+  async function readHistory(): Promise<TrainingSession[]> {
+    return [...(await readStore()).completedSessions].reverse();
+  }
+
+  async function writeStore(activeSession: TrainingSession | null, completedSessions: TrainingSession[]) {
+    await mkdir(dirname(path), { recursive: true });
+    await writeJsonAtomically(path, { activeSession, completedSessions });
   }
 
   function start(routineId: string, readRoutine: () => Promise<TrainingSession["routine"]>, guided: boolean) {
     return runFileTransaction(path, async () => {
-      const active = await read();
+      const state = await readStore();
+      const active = state.activeSession;
       if (active?.routine.id === routineId) {
         throw new RoutineError(409, "Esta rutina ya tiene una sesión en curso.");
       }
@@ -39,10 +67,9 @@ export function createTrainingSessionStore(file: URL) {
       const routine = await readRoutine();
       if (active) throw new RoutineError(409, "Ya hay otra sesión en curso.");
 
-      const session: TrainingSession = { id: randomUUID(), startedAt: new Date().toISOString(), routine };
+      const session: TrainingSession = { id: randomUUID(), startedAt: new Date().toISOString(), status: "in-progress", routine };
       if (guided) session.currentItemId = routine.items[0].id;
-      await mkdir(dirname(path), { recursive: true });
-      await writeJsonAtomically(path, session);
+      await writeStore(session, state.completedSessions);
       return session;
     });
   }
@@ -50,7 +77,8 @@ export function createTrainingSessionStore(file: URL) {
   // HU03 · SCRUM-123: guarda una serie realizada en la sesión activa.
   function recordSet(input: PerformedSetInput, position?: SessionPosition & { submissionId: string; advanceAfterSave?: boolean }) {
     return runFileTransaction(path, async () => {
-      const active = await read();
+      const state = await readStore();
+      const active = state.activeSession;
       if (!active) throw new RoutineError(404, "No hay ninguna sesión en curso.");
       const item = active.routine.items.find(item => item.id === input.itemId);
       if (!item) {
@@ -88,18 +116,15 @@ export function createTrainingSessionStore(file: URL) {
         rpe: input.rpe,
         recordedAt: new Date().toISOString(),
       };
-      await writeJsonAtomically(path, {
-        ...active,
-        currentItemId,
-        performedSets: [...performedSets, set],
-      });
+      await writeStore({ ...active, currentItemId, performedSets: [...performedSets, set] }, state.completedSessions);
       return set;
     });
   }
 
   function skip(position: SessionPosition, action: SkipAction) {
     return runFileTransaction(path, async () => {
-      const active = await read();
+      const state = await readStore();
+      const active = state.activeSession;
       if (!active) throw new RoutineError(404, "No hay ninguna sesión en curso.");
       if (active.id !== position.sessionId) throw new RoutineError(409, "La sesión en curso ha cambiado.");
       const { entries, currentIndex } = sessionProgress(active);
@@ -126,14 +151,15 @@ export function createTrainingSessionStore(file: URL) {
         currentItemId: next?.item.id ?? entry.item.id,
         skippedSets: [...(active.skippedSets ?? []), skipped],
       };
-      await writeJsonAtomically(path, updated);
+      await writeStore(updated, state.completedSessions);
       return updated;
     });
   }
 
   function advance(position: SessionPosition) {
     return runFileTransaction(path, async () => {
-      const active = await read();
+      const state = await readStore();
+      const active = state.activeSession;
       if (!active) throw new RoutineError(404, "No hay ninguna sesión en curso.");
       if (active.id !== position.sessionId) throw new RoutineError(409, "La sesión en curso ha cambiado.");
       const { entries, currentIndex } = sessionProgress(active);
@@ -147,7 +173,7 @@ export function createTrainingSessionStore(file: URL) {
       if (currentIndex === index + 1) return active;
       if (currentIndex !== index) throw new RoutineError(409, "El ejercicio actual ha cambiado.");
       const updated = { ...active, currentItemId: next.item.id };
-      await writeJsonAtomically(path, updated);
+      await writeStore(updated, state.completedSessions);
       return updated;
     });
   }
@@ -155,7 +181,8 @@ export function createTrainingSessionStore(file: URL) {
   // HU14 · SCRUM-57: el valor corregido sustituye al anterior; se conservan id, ejercicio, número y fecha de registro.
   function correctSet(setId: string, correction: PerformedSetCorrection) {
     return runFileTransaction(path, async () => {
-      const active = await read();
+      const state = await readStore();
+      const active = state.activeSession;
       if (!active) throw new RoutineError(404, "No hay ninguna sesión en curso.");
       const performedSets = active.performedSets ?? [];
       const current = performedSets.find(set => set.id === setId);
@@ -170,13 +197,33 @@ export function createTrainingSessionStore(file: URL) {
         rpe: correction.rpe,
         correctedAt: new Date().toISOString(),
       };
-      await writeJsonAtomically(path, {
+      await writeStore({
         ...active,
         performedSets: performedSets.map(set => set.id === setId ? corrected : set),
-      });
+      }, state.completedSessions);
       return corrected;
     });
   }
 
-  return { read, start, recordSet, advance, skip, correctSet };
+  function complete(sessionId: string) {
+    return runFileTransaction(path, async () => {
+      const state = await readStore();
+      const active = state.activeSession;
+      if (!active) {
+        const alreadyCompleted = state.completedSessions.find(session => session.id === sessionId);
+        if (alreadyCompleted) return alreadyCompleted;
+        throw new RoutineError(404, "No hay ninguna sesión en curso.");
+      }
+      if (active.id !== sessionId) throw new RoutineError(409, "La sesión en curso ha cambiado.");
+      const completed: TrainingSession = {
+        ...active,
+        status: "completed",
+        completedAt: new Date().toISOString(),
+      };
+      await writeStore(null, [...state.completedSessions, completed]);
+      return completed;
+    });
+  }
+
+  return { read, readHistory, start, recordSet, advance, skip, correctSet, complete };
 }

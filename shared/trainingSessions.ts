@@ -6,12 +6,16 @@ type SkippedRange = Pick<PerformedSet, "itemId" | "setNumber"> & { through?: num
 export type TrainingSession = {
   id: string;
   startedAt: string;
+  status?: "in-progress" | "completed";
+  completedAt?: string;
   routine: Omit<Routine, "items"> & { items: (RoutineItem & { exerciseName: string })[] };
   /** HU03: series realizadas. Opcional para seguir leyendo sesiones guardadas antes de HU03. */
   performedSets?: PerformedSet[];
   skippedSets?: SkippedRange[];
   currentItemId?: string;
 };
+
+export type CompletedTrainingSession = TrainingSession & { status: "completed"; completedAt: string };
 
 export type SessionPosition = { sessionId: string; itemId: string; setNumber: number };
 export type SkipAction = "skip-set" | "skip-exercise";
@@ -48,15 +52,23 @@ export function sessionProgress(session: TrainingSession) {
 
 export function isTrainingSession(value: unknown): value is TrainingSession {
   if (typeof value !== "object" || value === null) return false;
-  const { id, startedAt, routine, performedSets, skippedSets, currentItemId } = value as Record<string, unknown>;
+  const { id, startedAt, status, completedAt, routine, performedSets, skippedSets, currentItemId } = value as Record<string, unknown>;
   return typeof id === "string" && id.length > 0 &&
     typeof startedAt === "string" && Number.isFinite(Date.parse(startedAt)) &&
+    (status === undefined || status === "in-progress" || status === "completed") &&
+    (status === "completed"
+      ? typeof completedAt === "string" && Number.isFinite(Date.parse(completedAt))
+      : completedAt === undefined) &&
     isRoutine(routine) && routine.items.length > 0 &&
     routine.items.every(item => "exerciseName" in item &&
       typeof item.exerciseName === "string" && item.exerciseName.trim().length > 0) &&
     (currentItemId === undefined || routine.items.some(item => item.id === currentItemId)) &&
     (skippedSets === undefined || validSkippedSets(skippedSets, routine.items)) &&
     (performedSets === undefined || validPerformedSets(performedSets, routine.items.map(item => item.id)));
+}
+
+export function isCompletedTrainingSession(value: unknown): value is CompletedTrainingSession {
+  return isTrainingSession(value) && value.status === "completed";
 }
 
 function validSkippedSets(value: unknown, items: RoutineItem[]): boolean {
