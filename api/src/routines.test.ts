@@ -281,6 +281,43 @@ test("POST y DELETE no reemplazan un JSON corrupto", async t => {
   assert.equal(await readFile(routinesFile, "utf8"), "{corrupto");
 });
 
+test("HU15: finalizar guarda la fecha y las series, las bloquea y conserva el historial", async t => {
+  const { origin, original, recordSet, startSession, stop, serve } = await setupSession(t);
+  const started = await startSession();
+  assert.equal(started.status, 201);
+  const session = await started.json();
+  const item = original[0].items[0];
+  const recorded = await recordSet({ itemId: item.id, repetitions: 8, weightKg: 60, rpe: 8 });
+  assert.equal(recorded.status, 201);
+  const set = await recorded.json();
+  const complete = (sessionId: unknown) => fetch(`${origin}/sessions/active/complete`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessionId }),
+  });
+  assert.equal((await complete(" ")).status, 400);
+
+  const response = await complete(session.id);
+  assert.equal(response.status, 200);
+  const finished = await response.json();
+  assert.equal(finished.status, "completed");
+  assert.ok(Number.isFinite(Date.parse(finished.completedAt)));
+  assert.deepEqual(finished.performedSets, [set]);
+  assert.equal((await (await fetch(`${origin}/sessions/active`)).json()), null);
+  assert.deepEqual(await (await fetch(`${origin}/sessions/history`)).json(), [finished]);
+  assert.deepEqual(await (await complete(session.id)).json(), finished, "reintentar el cierre devuelve la sesión guardada");
+
+  assert.equal((await recordSet({ itemId: item.id, repetitions: 9, weightKg: 60, rpe: 8 })).status, 404);
+  assert.equal((await fetch(`${origin}/sessions/active/sets/${set.id}`, putJson({
+    repetitions: 9, weightKg: 60, rpe: 8,
+  }))).status, 404);
+  assert.equal((await startSession()).status, 201, "se puede iniciar otra sesión tras finalizar");
+
+  await stop();
+  const restarted = await serve();
+  const persisted = await (await fetch(`${restarted.origin}/sessions/history`)).json();
+  assert.deepEqual(persisted, [finished]);
+  assert.deepEqual(persisted[0].performedSets, [set]);
+});
+
 // HU03 · SCRUM-123: registrar series realizadas en la sesión activa.
 async function setupSession(t: TestContext) {
   const context = await setup(t);

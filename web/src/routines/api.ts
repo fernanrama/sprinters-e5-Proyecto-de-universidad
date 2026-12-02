@@ -1,6 +1,6 @@
 import { isRoutine, isRoutineSchedule, type Routine, type RoutineUpdate, type RoutineSchedule } from "../../../shared/routines";
 import { isExercise, type Exercise } from "../../../shared/exercises";
-import { isTrainingSession, type SessionPosition, type SkipAction, type TrainingSession } from "../../../shared/trainingSessions";
+import { isCompletedTrainingSession, isTrainingSession, type CompletedTrainingSession, type SessionPosition, type SkipAction, type TrainingSession } from "../../../shared/trainingSessions";
 import { isPerformedSet, type PerformedSet, type PerformedSetCorrection, type PerformedSetInput } from "../../../shared/performedSets";
 
 export class ApiError extends Error {
@@ -95,6 +95,27 @@ export async function loadActiveSession(signal: AbortSignal): Promise<TrainingSe
   const result = await request("/sessions/active", { signal });
   if (result === null || isTrainingSession(result)) return result;
   throw new Error("La sesión en curso no es válida.");
+}
+
+export async function loadTrainingHistory(signal: AbortSignal): Promise<CompletedTrainingSession[]> {
+  const result = await request("/sessions/history", { signal });
+  if (!Array.isArray(result) || !result.every(isCompletedTrainingSession)) {
+    throw new Error("El historial de entrenamientos no es válido.");
+  }
+  return result;
+}
+
+export async function completeTrainingSession(sessionId: string): Promise<CompletedTrainingSession> {
+  const result = await request("/sessions/active/complete", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sessionId }),
+    signal: AbortSignal.timeout(SET_SAVE_TIMEOUT_MS),
+  });
+  if (!isCompletedTrainingSession(result) || result.id !== sessionId) {
+    throw new Error("No se pudo confirmar el cierre de la sesión.");
+  }
+  return result;
 }
 
 export async function startTrainingSession(routineId: string, signal: AbortSignal): Promise<TrainingSession> {

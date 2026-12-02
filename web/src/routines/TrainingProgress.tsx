@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { PerformedSet } from "../../../shared/performedSets";
-import { sessionProgress, type SkipAction, type TrainingSession } from "../../../shared/trainingSessions";
-import { ApiError, updateTrainingProgress } from "./api";
+import { sessionProgress, type CompletedTrainingSession, type SkipAction, type TrainingSession } from "../../../shared/trainingSessions";
+import { ApiError, completeTrainingSession, updateTrainingProgress } from "./api";
 import { PerformedSetForm } from "./PerformedSetForm";
 import { PerformedSetsTable } from "./PerformedSetsTable";
 import { RestTimer } from "./RestTimer";
+import { RoutineDialog } from "./RoutineDialog";
 import type { EffortScale } from "./setValidation";
 
 function reconcileSnapshot(current: TrainingSession, incoming: TrainingSession): TrainingSession {
@@ -20,7 +21,10 @@ function reconcileSnapshot(current: TrainingSession, incoming: TrainingSession):
   };
 }
 
-export function TrainingProgress({ initialSession }: { initialSession: TrainingSession }) {
+export function TrainingProgress({ initialSession, onFinished }: {
+  initialSession: TrainingSession;
+  onFinished: (session: CompletedTrainingSession) => void;
+}) {
   const [session, setSession] = useState(initialSession);
   const [extraItemId, setExtraItemId] = useState<string | null>(null);
   const [effortScale, setEffortScale] = useState<EffortScale>("RPE");
@@ -28,11 +32,15 @@ export function TrainingProgress({ initialSession }: { initialSession: TrainingS
   const [manualRest, setManualRest] = useState(false);
   const [notice, setNotice] = useState("");
   const [advancing, setAdvancing] = useState(false);
+  const [confirmingFinish, setConfirmingFinish] = useState(false);
+  const [finishing, setFinishing] = useState(false);
+  const [finishError, setFinishError] = useState<string | null>(null);
   const [advanceError, setAdvanceError] = useState<{ message: string; conflict: boolean; action?: SkipAction } | null>(null);
   const advanceInFlight = useRef(false);
   const currentHeading = useRef<HTMLHeadingElement>(null);
   const focusRequested = useRef(false);
   const progressLabel = useId();
+  const finishRef = useRef<HTMLButtonElement>(null);
   const { entries, currentIndex } = sessionProgress(session);
   const { item: currentItem, nextSetNumber } = entries[currentIndex];
   const planned = nextSetNumber <= currentItem.sets;
@@ -104,6 +112,21 @@ export function TrainingProgress({ initialSession }: { initialSession: TrainingS
     } finally {
       advanceInFlight.current = false;
       setAdvancing(false);
+    }
+  }
+
+  async function finishSession() {
+    if (finishing) return;
+    setFinishing(true);
+    setFinishError(null);
+    try {
+      onFinished(await completeTrainingSession(session.id));
+      setConfirmingFinish(false);
+    } catch (reason) {
+      setFinishError(reason instanceof Error
+        ? reason.message : "No se pudo confirmar el cierre. Comprueba la conexión y vuelve a intentarlo.");
+    } finally {
+      setFinishing(false);
     }
   }
 
@@ -184,5 +207,17 @@ export function TrainingProgress({ initialSession }: { initialSession: TrainingS
         </li>;
       })}
     </ol>
+    <div className="routine-session-actions">
+      <button ref={finishRef} type="button" className="routine-primary" disabled={finishing}
+        onClick={() => { setFinishError(null); setConfirmingFinish(true); }}>
+        Finalizar Entrenamiento
+      </button>
+    </div>
+    {confirmingFinish && <RoutineDialog title="¿Finalizar entrenamiento?"
+      description="Al cerrar se guardarán la fecha y las series registradas. Después no podrás añadir ni corregir series en esta sesión."
+      confirmLabel={finishing ? "Finalizando…" : "Sí, finalizar entrenamiento"}
+      cancelLabel="Seguir entrenando" pending={finishing} error={finishError}
+      fallbackFocusRef={finishRef} onClose={() => { if (!finishing) setConfirmingFinish(false); }}
+      onConfirm={() => { void finishSession(); }} />}
   </section>;
 }
