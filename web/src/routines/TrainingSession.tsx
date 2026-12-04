@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { CompletedTrainingSession, TrainingSession as Session } from "../../../shared/trainingSessions";
+import { trainingSessionSummary, type CompletedTrainingSession, type TrainingSession as Session } from "../../../shared/trainingSessions";
 import { loadActiveSession } from "./api";
 import { TrainingProgress } from "./TrainingProgress";
 import "./routine-workspace.css";
@@ -7,6 +7,15 @@ import "./routine-workspace.css";
 export const trainingSessionRoute = "#/rutinas/sesion";
 
 type State = { status: "loading" | "error" } | { status: "ready"; session: Session | null };
+
+function formatDuration(seconds: number) {
+  const minutes = Math.floor(seconds / 60);
+  const remainingSeconds = seconds % 60;
+  const minutesLabel = `${minutes} ${minutes === 1 ? "minuto" : "minutos"}`;
+  const secondsLabel = `${remainingSeconds} ${remainingSeconds === 1 ? "segundo" : "segundos"}`;
+  if (minutes === 0) return secondsLabel;
+  return remainingSeconds === 0 ? minutesLabel : `${minutesLabel} y ${secondsLabel}`;
+}
 
 export function TrainingSession() {
   const [state, setState] = useState<State>({ status: "loading" });
@@ -26,6 +35,7 @@ export function TrainingSession() {
   }, [attempt]);
 
   const session = state.status === "ready" ? state.session : null;
+  const summary = completedSession ? trainingSessionSummary(completedSession) : null;
 
   return <main id="page-content" className="page-content routines-workspace" tabIndex={-1}>
     <header className="routine-page-heading routine-list-heading">
@@ -45,14 +55,16 @@ export function TrainingSession() {
       <TrainingProgress key={session.id} initialSession={session} onFinished={setCompletedSession} />}
     {state.status === "ready" && !session && !completedSession &&
       <p className="routine-state">No hay ninguna sesión en curso.</p>}
-    {completedSession && <section className="routine-state" aria-labelledby="session-completed">
+    {completedSession && summary && <section className="routine-state" aria-labelledby="session-completed">
       <h2 id="session-completed">Entrenamiento finalizado</h2>
       <p role="status">La sesión «{completedSession.routine.name}» se ha guardado correctamente.</p>
       <p>Fecha: <time dateTime={completedSession.completedAt}>
         {new Date(completedSession.completedAt).toLocaleString("es-ES", { dateStyle: "long", timeStyle: "short" })}
       </time></p>
-      <p>{completedSession.performedSets?.length ?? 0} {(completedSession.performedSets?.length ?? 0) === 1 ? "serie registrada" : "series registradas"}.</p>
-      <a className="routine-action-link routine-primary" href="#/rutinas">Ir a Mis rutinas e historial</a>
+      <p>Duración: {formatDuration(summary.durationSeconds)}.</p>
+      <p>{summary.performedSetCount} {summary.performedSetCount === 1 ? "serie registrada" : "series registradas"}.</p>
+      <a className="routine-action-link routine-primary" href="#/catalogo">Volver al inicio</a>
+      <a className="routine-action-link routine-secondary" href="#/rutinas">Ir a Mis rutinas e historial</a>
     </section>}
   </main>;
 }
