@@ -16,6 +16,7 @@ export type TrainingSession = {
 };
 
 export type CompletedTrainingSession = TrainingSession & { status: "completed"; completedAt: string };
+export type TrainingSessionSummary = { durationSeconds: number; performedSetCount: number };
 
 export type SessionPosition = { sessionId: string; itemId: string; setNumber: number };
 export type SkipAction = "skip-set" | "skip-exercise";
@@ -69,6 +70,13 @@ export function isTrainingSession(value: unknown): value is TrainingSession {
 
 export function isCompletedTrainingSession(value: unknown): value is CompletedTrainingSession {
   return isTrainingSession(value) && value.status === "completed";
+}
+
+export function trainingSessionSummary(session: CompletedTrainingSession): TrainingSessionSummary {
+  return {
+    durationSeconds: Math.max(0, Math.floor((Date.parse(session.completedAt) - Date.parse(session.startedAt)) / 1000)),
+    performedSetCount: session.performedSets?.length ?? 0,
+  };
 }
 
 function validSkippedSets(value: unknown, items: RoutineItem[]): boolean {

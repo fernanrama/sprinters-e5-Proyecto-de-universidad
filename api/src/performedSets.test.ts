@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { isPerformedSet, isPerformedSetCorrection, isPerformedSetInput, isValidSetValue } from "../../shared/performedSets.js";
-import { isTrainingSession, sessionProgress, type TrainingSession } from "../../shared/trainingSessions.js";
+import { isTrainingSession, sessionProgress, trainingSessionSummary, type CompletedTrainingSession, type TrainingSession } from "../../shared/trainingSessions.js";
 
 const input = { itemId: "item-1", repetitions: 8, weightKg: 62.5, rpe: 8.5 };
 
@@ -64,6 +64,25 @@ test("HU13: distingue dos entradas del mismo ejercicio y recupera sesiones anter
   assert.deepEqual(after.entries.map(({ nextSetNumber, sets }) => [nextSetNumber, sets.length]), [[2, 1], [1, 0]]);
   assert.equal(after.currentIndex, 0);
   assert.equal(isTrainingSession({ ...session, currentItemId: "no-existe" }), false);
+});
+
+test("HU15: calcula la duración y las series registradas del resumen", () => {
+  const session: CompletedTrainingSession = {
+    id: "session-1",
+    startedAt: "2026-11-28T17:00:00.000Z",
+    status: "completed",
+    completedAt: "2026-11-28T17:42:18.900Z",
+    routine: { id: "r-1", name: "Fuerza", version: 1,
+      items: [{ id: "item-1", exerciseId: "sentadilla", sets: 3, repetitions: 10, exerciseName: "Sentadilla" }] },
+    performedSets: [
+      { ...input, id: "set-1", setNumber: 1, recordedAt: "2026-11-28T17:12:00.000Z" },
+      { ...input, id: "set-2", setNumber: 2, recordedAt: "2026-11-28T17:24:00.000Z" },
+    ],
+  };
+
+  assert.deepEqual(trainingSessionSummary(session), { durationSeconds: 2538, performedSetCount: 2 });
+  assert.deepEqual(trainingSessionSummary({ ...session, startedAt: session.completedAt, performedSets: undefined }),
+    { durationSeconds: 0, performedSetCount: 0 });
 });
 
 test("HU14: la corrección solo admite repeticiones, peso y RPE válidos", () => {

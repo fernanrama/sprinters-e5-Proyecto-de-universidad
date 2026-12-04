@@ -25,6 +25,8 @@ test("HU15: confirma antes del cierre y muestra la sesión guardada en el histor
     .getByRole("button", { name: "Sí, finalizar entrenamiento" }).press("Enter");
   await expect(page.getByRole("heading", { name: "Entrenamiento finalizado" })).toBeVisible();
   await expect(page.getByText(`La sesión «${routine.name}» se ha guardado correctamente.`)).toBeVisible();
+  await expect(page.getByText(/Duración: .+\./)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Volver al inicio" })).toHaveAttribute("href", "#/catalogo");
   await expect(page.getByRole("button", { name: "Finalizar Entrenamiento" })).toHaveCount(0);
 
   const finished = await (await request.get("/api/sessions/history")).json();
