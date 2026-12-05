@@ -2,7 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import Catalog from "./Catalog";
 import { Routines } from "./routines/Routines";
 import { TrainingSession, trainingSessionRoute } from "./routines/TrainingSession";
+import { TrainingHistoryPage } from "./routines/TrainingHistoryPage";
 import "./routines/routines.css";
+
+export const trainingHistoryRoute = "#/historial";
 
 export default function App() {
   const [route, setRoute] = useState(window.location.hash || "#/catalogo");
@@ -30,7 +33,8 @@ export default function App() {
       window.removeEventListener("beforeunload", unload);
     };
   }, [dirty, saving]);
-  const routines = route.startsWith("#/rutinas");
+  const history = route === trainingHistoryRoute;
+  const routines = route.startsWith("#/rutinas") || route === trainingSessionRoute;
   return <>
     <a className="skip-link" href="#page-content" tabIndex={0} onClick={(event) => {
       event.preventDefault();
@@ -45,12 +49,14 @@ export default function App() {
         <span className="brand-title">Healthy Life<small>Entrenamiento · Equipo 5</small></span>
       </a>
       <nav className="primary-nav" aria-label="Navegación principal">
-        <a href="#/catalogo" tabIndex={0} aria-current={!routines ? "page" : undefined}>Catálogo</a>
+        <a href="#/catalogo" tabIndex={0} aria-current={!routines && !history ? "page" : undefined}>Catálogo</a>
         <a href="#/rutinas" tabIndex={0} aria-current={routines ? "page" : undefined}>Mis rutinas</a>
+        <a href={trainingHistoryRoute} tabIndex={0} aria-current={history ? "page" : undefined}>Historial</a>
       </nav>
     </header>
     <div className="page-shell">
       {route === trainingSessionRoute ? <TrainingSession />
+        : history ? <TrainingHistoryPage />
         : routines ? <Routines key={route} route={route} focusHeading={focusRoutinesHeading}
           onDirty={setDirty} onSaving={setSaving} /> : <Catalog />}
     </div>
