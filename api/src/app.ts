@@ -3,6 +3,7 @@ import express, { Router, type ErrorRequestHandler } from "express";
 import compression from "compression";
 import { createRoutineStore, createScheduleStore, RoutineError, isRoutineCreate, isRoutineUpdate } from "./routines.js";
 import { createTrainingSessionStore } from "./trainingSessions.js";
+import { summarizeSessionWorkload } from "./sessionWorkloads.js";
 import { isExercise } from "../../shared/exercises.js";
 import { isPerformedSetCorrection, isPerformedSetInput } from "../../shared/performedSets.js";
 import { isSessionPosition } from "../../shared/trainingSessions.js";
@@ -173,6 +174,11 @@ export function createApp(options: {
 
   router.get("/sessions/history", async (_request, response) => {
     response.set("Cache-Control", "no-store").json(await trainingSessions.readHistory());
+  });
+
+  router.get("/sessions/workload", async (_request, response) => {
+    const sessions = await trainingSessions.readHistory();
+    response.set("Cache-Control", "no-store").json(sessions.map(summarizeSessionWorkload));
   });
 
   router.post("/sessions/active/complete", async (request, response) => {
