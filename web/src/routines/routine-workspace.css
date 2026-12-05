@@ -183,6 +183,23 @@
   color: var(--color-muted);
 }
 
+.training-history-empty {
+  padding: 18px;
+  border: 1px dashed var(--color-border);
+  border-radius: 8px;
+  background: #fafafa;
+}
+
+.training-history-empty h3 {
+  margin: 0 0 6px;
+}
+
+.training-history-empty p {
+  margin: 0;
+  color: var(--color-muted);
+  line-height: 1.6;
+}
+
 .training-history > ul {
   display: grid;
   gap: 16px;
@@ -192,12 +209,31 @@
 }
 
 .training-history > ul > li {
-  padding-top: 16px;
-  border-top: 1px solid var(--color-border);
+  padding: 18px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.training-history-card-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 16px;
 }
 
 .training-history h3 {
   margin: 0 0 4px;
+}
+
+.training-history-card-heading time,
+.training-history-summary {
+  color: var(--color-muted);
+}
+
+.training-history-summary {
+  margin: 8px 0 0;
 }
 
 .training-history details {

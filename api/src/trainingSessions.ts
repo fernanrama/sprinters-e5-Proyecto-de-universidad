@@ -48,7 +48,10 @@ export function createTrainingSessionStore(file: URL) {
   }
 
   async function readHistory(): Promise<TrainingSession[]> {
-    return [...(await readStore()).completedSessions].reverse();
+    return (await readStore()).completedSessions
+      .filter(session => session.status === "completed")
+      .sort((first, second) => Date.parse(second.completedAt ?? second.startedAt) -
+        Date.parse(first.completedAt ?? first.startedAt));
   }
 
   async function writeStore(activeSession: TrainingSession | null, completedSessions: TrainingSession[]) {
