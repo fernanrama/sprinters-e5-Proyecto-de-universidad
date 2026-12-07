@@ -199,10 +199,13 @@ La API lee el archivo en cada petición. No subir al repositorio las modificacio
 | GET | `/health` | Estado del servicio. |
 | GET | `/exercises` | Lista de ejercicios; `[]` si está vacía. |
 | GET | `/sessions/active` | Sesión en curso con sus series realizadas, o `null`. |
+| GET | `/sessions/workload` | Carga de cada sesión finalizada, de la más reciente a la más antigua. |
 | POST | `/sessions/active/sets` | Registra una serie realizada (repeticiones, peso, RPE). Ver [HU03](docs/HU03.md). |
 | PUT | `/sessions/active/sets/:setId` | Corrige una serie registrada; el valor nuevo sustituye al anterior. Ver [HU14](docs/HU14.md). |
 
 Estas rutas también están disponibles bajo el prefijo `/api`.
+
+La carga de trabajo devuelve un objeto por sesión con `sessionId`, `completedAt`, `totalVolumeKgReps` y `performedSets`. El volumen se calcula sumando el peso en kg × las repeticiones de cada serie guardada. Las sesiones finalizadas sin series y las series de 0 kg aportan cero. Si el historial está vacío, devuelve `[]`. La fecha de finalización sirve para agrupar por periodo. El tipo y su validador están en [shared/sessionWorkloads.ts](shared/sessionWorkloads.ts).
 
 Ejemplo de un ejercicio:
 

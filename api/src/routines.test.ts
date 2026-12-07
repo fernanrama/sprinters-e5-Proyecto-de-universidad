@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { test, type TestContext } from "node:test";
+import { isSessionWorkload } from "../../shared/sessionWorkloads.js";
 import { createApp } from "./app.js";
 import { createRoutineStore } from "./routines.js";
 
@@ -328,6 +329,67 @@ async function setupSession(t: TestContext) {
   const startSession = () => fetch(`${context.origin}/sessions`, json({ routineId: context.original[0].id }));
   return { ...context, recordSet, startSession };
 }
+
+test("HU19: calcula la carga con las series definitivas de cada sesión finalizada", async t => {
+  const { origin, original, recordSet, startSession, stop, serve } = await setupSession(t);
+  const [first, second] = original[0].items;
+  const complete = async (sessionId: string) => {
+    const response = await fetch(`${origin}/sessions/active/complete`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sessionId }),
+    });
+    assert.equal(response.status, 200);
+    return response.json();
+  };
+
+  const initial = await fetch(`${origin}/sessions/workload`);
+  assert.equal(initial.status, 200);
+  assert.equal(initial.headers.get("cache-control"), "no-store");
+  assert.deepEqual(await initial.json(), []);
+
+  const started = await startSession();
+  assert.equal(started.status, 201);
+  const session = await started.json();
+  const recorded = await recordSet({ itemId: first.id, repetitions: 8, weightKg: 60, rpe: 8 });
+  assert.equal(recorded.status, 201);
+  const set = await recorded.json();
+  const corrected = await fetch(`${origin}/sessions/active/sets/${set.id}`, putJson({
+    repetitions: 7, weightKg: 62.5, rpe: 8,
+  }));
+  assert.equal(corrected.status, 200);
+  assert.equal((await recordSet({ itemId: first.id, repetitions: 4, weightKg: 20.5, rpe: 8 })).status, 201);
+  assert.equal((await recordSet({ itemId: second.id, repetitions: 17, weightKg: 0, rpe: 8 })).status, 201);
+  assert.deepEqual(await (await fetch(`${origin}/sessions/workload`)).json(), []);
+  const finished = await complete(session.id);
+
+  const startedEmpty = await startSession();
+  assert.equal(startedEmpty.status, 201);
+  const empty = await complete((await startedEmpty.json()).id);
+  assert.equal((await startSession()).status, 201);
+  assert.equal((await recordSet({ itemId: first.id, repetitions: 8, weightKg: 100, rpe: 8 })).status, 201);
+
+  await stop();
+  const restarted = await serve();
+  const response = await fetch(`${restarted.origin}/sessions/workload`);
+  assert.equal(response.status, 200);
+  const workloads: unknown = await response.json();
+  assert.ok(Array.isArray(workloads) && workloads.every(isSessionWorkload));
+  assert.equal(workloads.length, 2);
+  assert.deepEqual(workloads.find(workload => workload.sessionId === finished.id), {
+    sessionId: finished.id,
+    completedAt: finished.completedAt,
+    totalVolumeKgReps: 519.5,
+    performedSets: finished.performedSets,
+  });
+  assert.deepEqual(workloads.find(workload => workload.sessionId === empty.id), {
+    sessionId: empty.id,
+    completedAt: empty.completedAt,
+    totalVolumeKgReps: 0,
+    performedSets: [],
+  });
+  assert.ok(Date.parse(workloads[0].completedAt) >= Date.parse(workloads[1].completedAt));
+});
 
 test("HU03: una serie guardada conserva sus valores reales aunque difieran de los planificados", async (t) => {
   const { origin, original, recordSet, startSession, stop, serve } = await setupSession(t);

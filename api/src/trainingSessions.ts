@@ -3,7 +3,8 @@ import { mkdir, readFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { PerformedSet, PerformedSetCorrection, PerformedSetInput } from "../../shared/performedSets.js";
-import { isTrainingSession, sessionProgress, type SessionPosition, type SkipAction, type TrainingSession } from "../../shared/trainingSessions.js";
+import { isCompletedTrainingSession, isTrainingSession, sessionProgress, type CompletedTrainingSession,
+  type SessionPosition, type SkipAction, type TrainingSession } from "../../shared/trainingSessions.js";
 import { runFileTransaction, writeJsonAtomically } from "./jsonStorage.js";
 import { RoutineError } from "./routines.js";
 
@@ -16,7 +17,7 @@ function requirePlannedEffort(plannedRir: number | undefined, recordedRpe: numbe
 export function createTrainingSessionStore(file: URL) {
   const path = fileURLToPath(file);
 
-  type StoredSessions = { activeSession: TrainingSession | null; completedSessions: TrainingSession[] };
+  type StoredSessions = { activeSession: TrainingSession | null; completedSessions: CompletedTrainingSession[] };
 
   async function readStore(): Promise<StoredSessions> {
     let raw: string;
@@ -37,24 +38,22 @@ export function createTrainingSessionStore(file: URL) {
     const { activeSession, completedSessions } = stored as Record<string, unknown>;
     if ((activeSession !== null && (!isTrainingSession(activeSession) || activeSession.status === "completed")) ||
       !Array.isArray(completedSessions) ||
-      !completedSessions.every(session => isTrainingSession(session) && session.status === "completed")) {
+      !completedSessions.every(isCompletedTrainingSession)) {
       throw new Error("Archivo de sesión de entrenamiento inválido.");
     }
-    return { activeSession: activeSession as TrainingSession | null, completedSessions: completedSessions as TrainingSession[] };
+    return { activeSession, completedSessions };
   }
 
   async function read(): Promise<TrainingSession | null> {
     return (await readStore()).activeSession;
   }
 
-  async function readHistory(): Promise<TrainingSession[]> {
+  async function readHistory(): Promise<CompletedTrainingSession[]> {
     return (await readStore()).completedSessions
-      .filter(session => session.status === "completed")
-      .sort((first, second) => Date.parse(second.completedAt ?? second.startedAt) -
-        Date.parse(first.completedAt ?? first.startedAt));
+      .sort((first, second) => Date.parse(second.completedAt) - Date.parse(first.completedAt));
   }
 
-  async function writeStore(activeSession: TrainingSession | null, completedSessions: TrainingSession[]) {
+  async function writeStore(activeSession: TrainingSession | null, completedSessions: CompletedTrainingSession[]) {
     await mkdir(dirname(path), { recursive: true });
     await writeJsonAtomically(path, { activeSession, completedSessions });
   }
@@ -218,7 +217,7 @@ export function createTrainingSessionStore(file: URL) {
         throw new RoutineError(404, "No hay ninguna sesión en curso.");
       }
       if (active.id !== sessionId) throw new RoutineError(409, "La sesión en curso ha cambiado.");
-      const completed: TrainingSession = {
+      const completed: CompletedTrainingSession = {
         ...active,
         status: "completed",
         completedAt: new Date().toISOString(),
