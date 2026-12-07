@@ -2,6 +2,7 @@ import { isRoutine, isRoutineSchedule, type Routine, type RoutineUpdate, type Ro
 import { isExercise, type Exercise } from "../../../shared/exercises";
 import { isCompletedTrainingSession, isTrainingSession, type CompletedTrainingSession, type SessionPosition, type SkipAction, type TrainingSession } from "../../../shared/trainingSessions";
 import { isPerformedSet, type PerformedSet, type PerformedSetCorrection, type PerformedSetInput } from "../../../shared/performedSets";
+import { isSessionWorkload, type SessionWorkload } from "../../../shared/sessionWorkloads";
 
 export class ApiError extends Error {
   constructor(public status: number, message: string) { super(message); }
@@ -101,6 +102,14 @@ export async function loadTrainingHistory(signal: AbortSignal): Promise<Complete
   const result = await request("/sessions/history", { signal });
   if (!Array.isArray(result) || !result.every(isCompletedTrainingSession)) {
     throw new Error("El historial de entrenamientos no es válido.");
+  }
+  return result;
+}
+
+export async function loadSessionWorkloads(signal: AbortSignal): Promise<SessionWorkload[]> {
+  const result = await request("/sessions/workload", { signal });
+  if (!Array.isArray(result) || !result.every(isSessionWorkload)) {
+    throw new Error("Los datos de carga de los entrenamientos no son válidos.");
   }
   return result;
 }
