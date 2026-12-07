@@ -35,3 +35,38 @@ test("SCRUM-135/136: abre el historial desde el menú y ordena sesiones por fina
     elements.map(element => (element as HTMLTimeElement).dateTime));
   expect(listedDates).toEqual([later.completedAt, earlier.completedAt]);
 });
+
+test("HU19: agrupa y muestra el volumen de las sesiones por semana y por mes", async ({ page, request }) => {
+  const [routine] = await (await request.get("/api/routines")).json() as Routine[];
+
+  async function completeSession(repetitions: number, weightKg: number) {
+    const startResponse = await request.post("/api/sessions", { data: { routineId: routine.id } });
+    expect(startResponse.status()).toBe(201);
+    const started = await startResponse.json() as TrainingSession;
+
+    const setResponse = await request.post("/api/sessions/active/sets", {
+      data: { itemId: started.routine.items[0].id, repetitions, weightKg, rpe: 8 },
+    });
+    expect(setResponse.status()).toBe(201);
+    const completeResponse = await request.post("/api/sessions/active/complete", {
+      data: { sessionId: started.id },
+    });
+    expect(completeResponse.ok()).toBe(true);
+  }
+
+  await completeSession(4, 5);
+  await completeSession(2, 10);
+
+  await page.goto("/#/historial");
+  await expect(page.getByRole("heading", { name: "Evolución de la carga" })).toBeVisible();
+  await expect(page.getByText(/Volumen = suma del peso \(kg\) multiplicado por las repeticiones/)).toBeVisible();
+  const periodControl = page.getByLabel("Agrupar por");
+  const weeklyChart = page.getByRole("list", { name: "Volumen total por semana" });
+  await expect(weeklyChart.getByRole("listitem")).toHaveCount(1);
+  await expect(weeklyChart.getByRole("listitem")).toHaveAccessibleName(/40 kg.*2 sesiones/);
+
+  await periodControl.selectOption("month");
+  const monthlyChart = page.getByRole("list", { name: "Volumen total por mes" });
+  await expect(monthlyChart.getByRole("listitem")).toHaveCount(1);
+  await expect(monthlyChart.getByRole("listitem")).toHaveAccessibleName(/40 kg.*2 sesiones/);
+});
