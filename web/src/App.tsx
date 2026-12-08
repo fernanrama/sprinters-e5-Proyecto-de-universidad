@@ -51,7 +51,7 @@ export default function App() {
         <span className="brand-title">Healthy Life<small>Entrenamiento · Equipo 5</small></span>
       </a>
       <nav className="primary-nav" aria-label="Navegación principal">
-        <a href="#/catalogo" tabIndex={0} aria-current={!routines && !history ? "page" : undefined}>Catálogo</a>
+        <a href="#/catalogo" tabIndex={0} aria-current={!routines && !history && !sessionDetailId ? "page" : undefined}>Catálogo</a>
         <a href="#/rutinas" tabIndex={0} aria-current={routines ? "page" : undefined}>Mis rutinas</a>
         <a href={trainingHistoryRoute} tabIndex={0} aria-current={history || sessionDetailId ? "page" : undefined}>Historial</a>
       </nav>
