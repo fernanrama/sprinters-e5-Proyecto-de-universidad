@@ -13,8 +13,11 @@ test("HU15: confirma antes del cierre y muestra la sesión guardada en el histor
   await form.getByRole("textbox", { name: /^RPE/ }).fill("7");
   await form.getByRole("button", { name: /^Guardar serie/ }).press("Enter");
 
-  await page.getByRole("button", { name: "Finalizar Entrenamiento" }).press("Enter");
+  // Use a pointer click here so this end-to-end test verifies the confirmation flow
+  // independently of keyboard focus changes caused by saving the set.
+  await page.getByRole("button", { name: "Finalizar Entrenamiento" }).click();
   const dialog = page.getByRole("dialog", { name: "¿Finalizar entrenamiento?" });
+  await expect(dialog).toBeVisible();
   await expect(dialog).toContainText("no podrás añadir ni corregir series");
   await dialog.getByRole("button", { name: "Seguir entrenando" }).press("Enter");
   await expect(dialog).toHaveCount(0);
