@@ -36,6 +36,70 @@ test("SCRUM-135/136: abre el historial desde el menú y ordena sesiones por fina
   expect(listedDates).toEqual([later.completedAt, earlier.completedAt]);
 });
 
+test("HU17: abre desde el historial el detalle de cada sesión con sus series agrupadas", async ({ page, request }) => {
+  const [routine] = await (await request.get("/api/routines")).json() as Routine[];
+  const [firstItem, secondItem] = routine.items;
+
+  async function completeSession(sets: Array<{
+    itemId: string; repetitions: number; weightKg: number; rpe?: number;
+  }>) {
+    const startResponse = await request.post("/api/sessions", { data: { routineId: routine.id } });
+    expect(startResponse.status()).toBe(201);
+    const started = await startResponse.json() as TrainingSession;
+
+    for (const set of sets) {
+      const response = await request.post("/api/sessions/active/sets", { data: set });
+      expect(response.status()).toBe(201);
+    }
+
+    const completeResponse = await request.post("/api/sessions/active/complete", {
+      data: { sessionId: started.id },
+    });
+    expect(completeResponse.ok()).toBe(true);
+    return await completeResponse.json() as CompletedTrainingSession;
+  }
+
+  const first = await completeSession([
+    { itemId: firstItem.id, repetitions: 5, weightKg: 20, rpe: 7 },
+    { itemId: firstItem.id, repetitions: 8, weightKg: 22.5, rpe: 8 },
+    { itemId: secondItem.id, repetitions: 3, weightKg: 12 },
+  ]);
+  const second = await completeSession([
+    { itemId: firstItem.id, repetitions: 2, weightKg: 40, rpe: 6 },
+  ]);
+  const firstExerciseName = first.routine.items.find(item => item.id === firstItem.id)!.exerciseName;
+  const secondExerciseName = first.routine.items.find(item => item.id === secondItem.id)!.exerciseName;
+
+  for (const session of [first, second]) {
+    const response = await request.get(`/api/sessions/${session.id}`);
+    expect(response.status()).toBe(200);
+    expect(await response.json()).toMatchObject({
+      id: session.id,
+      performedSets: session.performedSets,
+    });
+  }
+  expect(await (await request.get("/api/sessions/no-existe")).status()).toBe(404);
+
+  await page.goto("/#/historial");
+  const history = page.getByRole("region", { name: "Entrenamientos realizados" });
+
+  await history.locator(`a[href="#/historial/${first.id}"]`).click();
+  await expect(page).toHaveURL(new RegExp(`#\\/historial\\/${first.id}$`));
+  await expect(page.getByRole("heading", { name: "Detalle de la sesión" })).toBeVisible();
+  const firstExercise = page.getByRole("region", { name: firstExerciseName });
+  await expect(firstExercise.getByText("Serie 1: 5 repeticiones, 20 kg · RPE 7")).toBeVisible();
+  await expect(firstExercise.getByText("Serie 2: 8 repeticiones, 22.5 kg · RPE 8")).toBeVisible();
+  const secondExercise = page.getByRole("region", { name: secondExerciseName });
+  await expect(secondExercise.getByText("Serie 1: 3 repeticiones, 12 kg")).toBeVisible();
+  await expect(secondExercise).not.toContainText("RPE");
+  await page.getByRole("link", { name: "Volver al historial" }).click();
+
+  await history.locator(`a[href="#/historial/${second.id}"]`).click();
+  const selectedExercise = page.getByRole("region", { name: firstExerciseName });
+  await expect(selectedExercise.getByText("Serie 1: 2 repeticiones, 40 kg · RPE 6")).toBeVisible();
+  await expect(selectedExercise.getByText(/20 kg|22\.5 kg/)).toHaveCount(0);
+});
+
 test("HU19: agrupa y muestra el volumen de las sesiones por semana y por mes", async ({ page, request }) => {
   const [routine] = await (await request.get("/api/routines")).json() as Routine[];
 

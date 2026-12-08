@@ -181,6 +181,12 @@ export function createApp(options: {
     response.set("Cache-Control", "no-store").json(sessions.map(summarizeSessionWorkload));
   });
 
+  router.get("/sessions/:id", async (request, response) => {
+    const session = await trainingSessions.readCompleted(request.params.id);
+    if (!session) throw new RoutineError(404, "Sesión finalizada no encontrada.");
+    response.set("Cache-Control", "no-store").json(session);
+  });
+
   router.post("/sessions/active/complete", async (request, response) => {
     const sessionId: unknown = request.body?.sessionId;
     if (typeof sessionId !== "string" || !sessionId.trim()) {

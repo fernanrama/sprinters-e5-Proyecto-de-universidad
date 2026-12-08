@@ -44,6 +44,9 @@ export function TrainingHistory() {
             <p className="training-history-summary">
               {setCount} {setCount === 1 ? "serie registrada" : "series registradas"}
             </p>
+            <p><a className="routine-action-link routine-secondary" href={`#/historial/${encodeURIComponent(session.id)}`}>
+              Ver detalle
+            </a></p>
             <details>
               <summary>Consultar series</summary>
               {setCount > 0
