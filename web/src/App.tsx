@@ -3,6 +3,7 @@ import Catalog from "./Catalog";
 import { Routines } from "./routines/Routines";
 import { TrainingSession, trainingSessionRoute } from "./routines/TrainingSession";
 import { TrainingHistoryPage } from "./routines/TrainingHistoryPage";
+import { TrainingSessionDetail } from "./routines/TrainingSessionDetail";
 import "./routines/routines.css";
 
 export const trainingHistoryRoute = "#/historial";
@@ -34,6 +35,7 @@ export default function App() {
     };
   }, [dirty, saving]);
   const history = route === trainingHistoryRoute;
+  const sessionDetailId = route.match(/^#\/historial\/([^/?#]+)$/)?.[1];
   const routines = route.startsWith("#/rutinas") || route === trainingSessionRoute;
   return <>
     <a className="skip-link" href="#page-content" tabIndex={0} onClick={(event) => {
@@ -51,11 +53,12 @@ export default function App() {
       <nav className="primary-nav" aria-label="Navegación principal">
         <a href="#/catalogo" tabIndex={0} aria-current={!routines && !history ? "page" : undefined}>Catálogo</a>
         <a href="#/rutinas" tabIndex={0} aria-current={routines ? "page" : undefined}>Mis rutinas</a>
-        <a href={trainingHistoryRoute} tabIndex={0} aria-current={history ? "page" : undefined}>Historial</a>
+        <a href={trainingHistoryRoute} tabIndex={0} aria-current={history || sessionDetailId ? "page" : undefined}>Historial</a>
       </nav>
     </header>
     <div className="page-shell">
       {route === trainingSessionRoute ? <TrainingSession />
+        : sessionDetailId ? <TrainingSessionDetail sessionId={sessionDetailId} />
         : history ? <TrainingHistoryPage />
         : routines ? <Routines key={route} route={route} focusHeading={focusRoutinesHeading}
           onDirty={setDirty} onSaving={setSaving} /> : <Catalog />}

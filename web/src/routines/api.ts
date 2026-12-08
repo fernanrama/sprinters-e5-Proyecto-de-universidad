@@ -106,6 +106,14 @@ export async function loadTrainingHistory(signal: AbortSignal): Promise<Complete
   return result;
 }
 
+export async function loadCompletedTrainingSession(id: string, signal: AbortSignal): Promise<CompletedTrainingSession> {
+  const result = await request(`/sessions/${encodeURIComponent(id)}`, { signal });
+  if (!isCompletedTrainingSession(result) || result.id !== id) {
+    throw new Error("Los datos de la sesión finalizada no son válidos.");
+  }
+  return result;
+}
+
 export async function loadSessionWorkloads(signal: AbortSignal): Promise<SessionWorkload[]> {
   const result = await request("/sessions/workload", { signal });
   if (!Array.isArray(result) || !result.every(isSessionWorkload)) {

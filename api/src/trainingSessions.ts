@@ -53,6 +53,10 @@ export function createTrainingSessionStore(file: URL) {
       .sort((first, second) => Date.parse(second.completedAt) - Date.parse(first.completedAt));
   }
 
+  async function readCompleted(id: string): Promise<CompletedTrainingSession | null> {
+    return (await readStore()).completedSessions.find(session => session.id === id) ?? null;
+  }
+
   async function writeStore(activeSession: TrainingSession | null, completedSessions: CompletedTrainingSession[]) {
     await mkdir(dirname(path), { recursive: true });
     await writeJsonAtomically(path, { activeSession, completedSessions });
@@ -227,5 +231,5 @@ export function createTrainingSessionStore(file: URL) {
     });
   }
 
-  return { read, readHistory, start, recordSet, advance, skip, correctSet, complete };
+  return { read, readHistory, readCompleted, start, recordSet, advance, skip, correctSet, complete };
 }
