@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { ExerciseCard } from "./exercises/ExerciseCard";
 import { ExerciseDetailsDialog } from "./exercises/ExerciseDetailsDialog";
 import { CatalogFilters } from "./exercises/CatalogFilters";
+import { exerciseGroupOrder, getExerciseGroup } from "./exercises/exerciseGroups";
 import { matchesExerciseSearch } from "./exercises/exerciseSearch";
 import "./exercises/catalog.css";
 import { isExercise, type Exercise } from "../../shared/exercises";
@@ -46,18 +47,10 @@ export default function Catalog() {
     return () => controller.abort();
   }, [attempt]);
 
-  // Lista dinámica de grupos musculares disponibles
   const availableGroups = useMemo(() => {
     if (state.status !== "ready") return ["Todos"];
-    const groups = new Set<string>();
-    for (const ex of state.exercises) {
-      if (ex.muscleGroup.includes(" y ")) {
-        ex.muscleGroup.split(" y ").forEach((g) => groups.add(g.trim()));
-      } else {
-        groups.add(ex.muscleGroup.trim());
-      }
-    }
-    return ["Todos", ...Array.from(groups).sort((a, b) => a.localeCompare(b))];
+    const groups = new Set(state.exercises.map(getExerciseGroup));
+    return ["Todos", ...exerciseGroupOrder.filter(group => groups.has(group))];
   }, [state]);
 
   // Lista dinámica de etiquetas disponibles
@@ -80,11 +73,7 @@ export default function Catalog() {
 
     return state.exercises.filter((exercise) => {
       // 1. Filtro por grupo muscular
-      if (selectedGroup !== "Todos") {
-        const matchMuscleGroup = exercise.muscleGroup.toLowerCase().includes(selectedGroup.toLowerCase());
-        const matchTags = exercise.tags?.some((t) => t.toLowerCase() === selectedGroup.toLowerCase());
-        if (!matchMuscleGroup && !matchTags) return false;
-      }
+      if (selectedGroup !== "Todos" && getExerciseGroup(exercise) !== selectedGroup) return false;
 
       // 2. Filtro por etiqueta
       if (selectedTag !== "Todas") {

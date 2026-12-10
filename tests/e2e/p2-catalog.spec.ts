@@ -88,3 +88,42 @@ test("long content and absent media stay readable in mobile detail", async ({ pa
   await page.keyboard.press("Escape");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });
+
+test("Catalog and Compare Marks share exercise search and muscle groups", async ({ page }) => {
+  const cases = [
+    ["  pecho JALON ", "Jalón al pecho"],
+    ["press banca", "Press de banca"],
+    ["press banca inexistente", null],
+  ] as const;
+  const groups = ["Pecho", "Espalda", "Brazos", "Hombros", "Piernas y glúteos", "Core"];
+
+  await page.goto("/#/catalogo");
+  const filters = page.getByRole("group", { name: "Grupo muscular", exact: true });
+  const catalogSearch = page.getByRole("searchbox", { name: "Buscar ejercicio" });
+  await expect(catalogSearch).toBeVisible();
+  for (const [query, exercise] of cases) {
+    await catalogSearch.fill(query);
+    if (exercise) await expect(page.getByRole("button", { name: `Ver ficha de ${exercise}`, exact: true })).toBeVisible();
+    else await expect(page.getByRole("region", { name: "Sin resultados", exact: true })).toBeVisible();
+  }
+
+  await page.getByRole("button", { name: "Limpiar filtros", exact: true }).click();
+  await expect(filters.getByRole("button")).toHaveText(["Todos", ...groups]);
+  await filters.getByRole("button", { name: "Piernas y glúteos", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Ver ficha de Hip thrust", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ver ficha de Peso muerto", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ver ficha de Press de banca", exact: true })).toHaveCount(0);
+  await catalogSearch.pressSequentially("hip thrust");
+  await expect(catalogSearch).toBeFocused();
+  await expect(page.locator(".catalog > li")).toHaveCount(1);
+
+  await page.goto("/#/historial/marcas");
+  const picker = page.getByRole("region", { name: "Seleccionar ejercicio" });
+  await expect(picker.locator("summary")).toHaveText(groups);
+  const marksSearch = picker.getByRole("searchbox", { name: "Buscar ejercicio" });
+  for (const [query, exercise] of cases) {
+    await marksSearch.fill(query);
+    if (exercise) await expect(picker.getByRole("button", { name: exercise, exact: true })).toBeVisible();
+    else await expect(picker.getByRole("status")).toContainText("No encontramos ejercicios");
+  }
+});

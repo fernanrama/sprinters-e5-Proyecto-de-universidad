@@ -100,9 +100,9 @@ test("HU07 separate/combined filters, counters, clearing and detail preserve sta
   await page.goto("/");
   await expect(cards(page)).toHaveCount(catalog.length);
   await group(page, "Espalda").click();
-  const back = catalog.filter((e: Exercise) => e.muscleGroup.toLowerCase().includes("espalda") || e.tags?.some((t: string) => t.toLowerCase() === "espalda"));
+  const back = catalog.filter((e: Exercise) => ["Espalda", "Espalda y Brazos"].includes(e.muscleGroup));
   await expect(cards(page)).toHaveCount(back.length);
-  await expect(page.locator(".catalog")).toContainText("Peso muerto");
+  await expect(page.locator(".catalog")).not.toContainText("Peso muerto");
   await expect(page.locator(".catalog")).toContainText("Remo");
   await group(page, "Espalda").click();
   await expect(group(page, "Todos")).toHaveAttribute("aria-pressed", "true");
