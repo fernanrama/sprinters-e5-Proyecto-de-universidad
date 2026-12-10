@@ -46,10 +46,13 @@ export function exerciseMarks(sessions: CompletedTrainingSession[], exerciseId: 
 
 export function summarizeExerciseMarks(marks: ExerciseMark[]) {
   const withStrength = marks.flatMap(mark => mark.strength ? [{ ...mark, strength: mark.strength }] : []);
-  const [strengthLatest, strengthReference] = withStrength;
+  const [strengthLatest, previousStrength] = withStrength;
   const personalBest = withStrength.length > 1
     ? withStrength.reduce((best, candidate) => candidate.strength.estimatedKg > best.strength.estimatedKg ? candidate : best)
     : undefined;
+
+  // The latest record is never compared against itself.
+  const strengthReference = personalBest?.sessionId === strengthLatest?.sessionId ? previousStrength : personalBest;
 
   const [tonnageLatest, ...earlierTonnage] = marks.filter(mark => mark.tonnageKg > 0);
   const sameCount = tonnageLatest && earlierTonnage.find(mark => mark.sets.length === tonnageLatest.sets.length);
