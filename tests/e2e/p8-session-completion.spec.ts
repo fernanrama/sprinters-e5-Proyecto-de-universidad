@@ -5,7 +5,6 @@ import { test } from "./session-fixture";
 test("HU15: confirma antes del cierre y muestra la sesión guardada en el historial", async ({ page, request }) => {
   const [routine] = await (await request.get("/api/routines")).json() as Routine[];
   await page.goto("/#/rutinas");
-  await expect(page.getByRole("heading", { name: "Entrenamientos realizados" })).toBeVisible();
   await page.getByRole("button", { name: /Iniciar sesión.*Fuerza/ }).press("Enter");
 
   const form = page.getByRole("form", { name: /Registrar serie/ });
@@ -38,7 +37,7 @@ test("HU15: confirma antes del cierre y muestra la sesión guardada en el histor
   expect(finished[0].completedAt).toBeTruthy();
   expect(finished[0].performedSets).toHaveLength(1);
 
-  await page.getByRole("link", { name: "Ir a Mis rutinas e historial" }).press("Enter");
+  await page.getByRole("link", { name: "Ir al historial" }).press("Enter");
   const history = page.getByRole("region", { name: "Entrenamientos realizados" });
   await expect(history.getByRole("heading", { name: routine.name, exact: true })).toBeVisible();
   await expect(history.getByText(/1 serie registrada/)).toBeVisible();

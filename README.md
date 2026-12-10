@@ -70,7 +70,7 @@ Abrir:
 - **Estado de la API:** http://127.0.0.1:3001/health
 - **Catálogo JSON:** http://127.0.0.1:3001/exercises
 
-`npm run dev` arranca la web y la API en la misma terminal. Para detenerlas, pulsar **Ctrl+C**. Cada ejecución de desarrollo parte de las rutinas de ejemplo, con la agenda vacía y sin sesión activa. Durante la ejecución, las rutinas, las programaciones y la sesión se guardan en un directorio temporal y sobreviven al recargar la página. Al volver a arrancar, se empieza con datos nuevos. Esto también se aplica a `npm run dev:api`. Para guardar datos entre arranques, usar `npm run build` y `npm start`.
+`npm run dev` arranca la web y la API en la misma terminal. Para detenerlas, pulsar **Ctrl+C**. Cada ejecución de desarrollo parte de las rutinas de ejemplo, tres entrenamientos de ejemplo, la agenda vacía y ninguna sesión activa. En Historial > Comparar marcas, busca Sentadilla o Remo con mancuerna. Para probar con el historial vacío, arranca con SPRINTERS_DEV_EMPTY_HISTORY=1. Durante la ejecución, las rutinas, las programaciones y la sesión se guardan en un directorio temporal y sobreviven al recargar la página. Al volver a arrancar, se empieza con datos nuevos. Esto también se aplica a `npm run dev:api`. Para guardar datos entre arranques, usar `npm run build` y `npm start`.
 
 ### Windows y PowerShell
 

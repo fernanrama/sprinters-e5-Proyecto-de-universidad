@@ -1,0 +1,45 @@
+.marks-picker-controls {
+  display: grid;
+  gap: 8px;
+  max-width: 53rem;
+}
+.marks-picker .marks-picker-controls input[type=search] { width: 100%; }
+@media (min-width: 520px) {
+  .marks-picker-controls { grid-template-columns: minmax(0, 1fr) max-content; }
+}
+.marks-picker h2 { margin: 20px 0 8px; font-size: 1rem; }
+.marks-picker h2 + .marks-exercises { margin: 0; }
+.marks-picker-groups {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+}
+@media (min-width: 720px) {
+  .marks-picker-groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.marks-picker-groups details {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  padding-inline: 12px;
+}
+.marks-picker-groups summary {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding-block: 10px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.marks-picker-groups summary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.marks-picker-groups .marks-exercises { margin: 4px 0 12px; }
+.marks-selected-heading {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 0 16px;
+  overflow-wrap: anywhere;
+}
+.marks-selected-heading:focus { outline: none; }
+.marks-selected-heading:focus-visible:not([data-pointer-focus]) {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 3px;
+}

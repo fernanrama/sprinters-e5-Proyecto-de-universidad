@@ -4,7 +4,9 @@ import { loadCompletedTrainingSession } from "./api";
 
 type State = { status: "loading" } | { status: "error" } | { status: "ready"; session: CompletedTrainingSession };
 
-export function TrainingSessionDetail({ sessionId }: { sessionId: string }) {
+export function TrainingSessionDetail({ sessionId, returnToMarks, focusOnNavigation }: {
+  sessionId: string; returnToMarks?: string; focusOnNavigation: boolean;
+}) {
   const [state, setState] = useState<State>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -20,7 +22,7 @@ export function TrainingSessionDetail({ sessionId }: { sessionId: string }) {
     return () => controller.abort();
   }, [sessionId, attempt]);
 
-  useEffect(() => { heading.current?.focus(); }, [sessionId]);
+  useEffect(() => { if (focusOnNavigation) heading.current?.focus(); }, [focusOnNavigation, sessionId]);
 
   return <main id="page-content" className="page-content routines-workspace" tabIndex={-1}>
     <header className="routine-page-heading routine-list-heading">
@@ -30,7 +32,7 @@ export function TrainingSessionDetail({ sessionId }: { sessionId: string }) {
           {new Date(state.session.completedAt).toLocaleString("es-ES", { dateStyle: "long", timeStyle: "short" })}
         </time></p>}
       </div>
-      <a className="routine-action-link routine-secondary" href="#/historial" tabIndex={0}>Volver al historial</a>
+      <a className="routine-action-link routine-secondary" href={returnToMarks ?? "#/historial"} tabIndex={0}>{returnToMarks ? "Volver a comparar marcas" : "Volver al historial"}</a>
     </header>
     {state.status === "loading" && <p role="status">Cargando detalle de la sesión…</p>}
     {state.status === "error" && <div>

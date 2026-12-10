@@ -134,3 +134,25 @@ test("HU19: agrupa y muestra el volumen de las sesiones por semana y por mes", a
   await expect(monthlyChart.getByRole("listitem")).toHaveCount(1);
   await expect(monthlyChart.getByRole("listitem")).toHaveAccessibleName(/40 kg.*2 sesiones/);
 });
+
+test("Mis rutinas no muestra el historial y Comparar marcas se abre desde Historial", async ({ page, request }) => {
+  const [routine] = await (await request.get("/api/routines")).json() as Routine[];
+  for (let index = 0; index < 5; index++) {
+    const started = await request.post("/api/sessions", { data: { routineId: routine.id } });
+    expect(started.status()).toBe(201);
+    const session = await started.json() as TrainingSession;
+    expect((await request.post("/api/sessions/active/complete", { data: { sessionId: session.id } })).ok()).toBe(true);
+  }
+  await page.goto("/#/rutinas");
+  await expect(page.getByRole("button", { name: /Iniciar sesión.*Fuerza/ })).toBeVisible();
+  const history = page.getByRole("region", { name: "Entrenamientos realizados" });
+  await expect(history).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Comparar marcas" })).toHaveCount(0);
+
+  await page.getByRole("link", { name: "Historial", exact: true }).click();
+  await expect(page).toHaveURL(/#\/historial$/);
+  await expect(history.getByRole("link", { name: "Ver detalle" })).toHaveCount(5);
+  await page.getByRole("link", { name: "Comparar marcas" }).click();
+  await expect(page).toHaveURL(/#\/historial\/marcas$/);
+  await expect(page.getByRole("heading", { name: "Comparar marcas", level: 1 })).toBeVisible();
+});

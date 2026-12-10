@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { trainingSessionSummary, type CompletedTrainingSession, type TrainingSession as Session } from "../../../shared/trainingSessions";
 import { loadActiveSession } from "./api";
 import { TrainingProgress } from "./TrainingProgress";
+import { trainingHistoryRoute } from "./historyRoutes";
 import "./routine-workspace.css";
 
 export const trainingSessionRoute = "#/rutinas/sesion";
@@ -64,7 +65,7 @@ export function TrainingSession() {
       <p>Duración: {formatDuration(summary.durationSeconds)}.</p>
       <p>{summary.performedSetCount} {summary.performedSetCount === 1 ? "serie registrada" : "series registradas"}.</p>
       <a className="routine-action-link routine-primary" href="#/catalogo">Volver al inicio</a>
-      <a className="routine-action-link routine-secondary" href="#/rutinas">Ir a Mis rutinas e historial</a>
+      <a className="routine-action-link routine-secondary" href={trainingHistoryRoute}>Ir al historial</a>
     </section>}
   </main>;
 }

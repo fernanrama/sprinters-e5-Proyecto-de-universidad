@@ -1,0 +1,78 @@
+.marks-page { display: grid; gap: 20px; }
+.marks-page > header p { margin-bottom: 0; }
+.marks-page :where(section, .marks-card, .marks-metrics) { min-width: 0; }
+.marks-card {
+  background: white;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: clamp(12px, 3vw, 24px);
+}
+.marks-card > :first-child { margin-top: 0; }
+.marks-card > :last-child { margin-bottom: 0; }
+.marks-card label { display: block; font-weight: 700; margin-bottom: 8px; }
+.marks-card input[type=search] {
+  width: min(100%, 38rem);
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #7b8491;
+  border-radius: var(--radius-control);
+  background: white;
+  color: var(--color-text);
+  font: inherit;
+}
+.marks-exercises {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+.marks-exercises button {
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.marks-selected { margin: 0 0 24px; }
+.marks-metrics {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr);
+  align-items: start;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.marks-summary { display: grid; gap: 0 12px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.marks-summary dt, .marks-summary dd { padding: 8px 0; margin: 0; }
+.marks-summary dt { font-weight: 600; }
+.marks-summary :is(time, small), .marks-table small { display: block; font-weight: 400; }
+.marks-summary :is(dt, dd):not(:nth-last-child(-n + 2)) { border-bottom: 1px solid var(--color-border); }
+.marks-difference { font-weight: 700; }
+.marks-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.marks-table :is(td, th) {
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  padding: 8px 4px;
+}
+.marks-table th:first-child { width: 16%; }
+.marks-history-table th:first-child { width: 38%; }
+.marks-history-table { margin-bottom: 12px; }
+.marks-record-row { background: #fffaef; }
+.marks-record-row > th { box-shadow: inset 3px 0 #9c6100; }
+.marks-table small.marks-best {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 4px 8px;
+  border: 1px solid #9c6100;
+  border-radius: 4px;
+  background: #fff0c2;
+  color: #604000;
+  font-size: .875rem;
+  font-weight: 750;
+}
+.marks-page .marks-detail-link { margin-top: 6px; padding-inline: 8px; max-width: 100%; }
+.marks-page tr:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+@media (max-width: 900px) { .marks-metrics { grid-template-columns: 1fr; } }
+.training-history-actions { display: flex; flex-wrap: wrap; gap: 8px; }

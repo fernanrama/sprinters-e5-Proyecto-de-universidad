@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { ExerciseCard } from "./exercises/ExerciseCard";
 import { ExerciseDetailsDialog } from "./exercises/ExerciseDetailsDialog";
 import { CatalogFilters } from "./exercises/CatalogFilters";
+import { matchesExerciseSearch } from "./exercises/exerciseSearch";
 import "./exercises/catalog.css";
 import { isExercise, type Exercise } from "../../shared/exercises";
 export type { Exercise } from "../../shared/exercises";
@@ -92,20 +93,7 @@ export default function Catalog() {
         if (!matchTag && !matchMuscleGroup) return false;
       }
 
-      // 3. Filtro por texto de búsqueda
-      if (searchQuery.trim() !== "") {
-        const query = searchQuery.toLowerCase().trim();
-        const matchName = exercise.name.toLowerCase().includes(query);
-        const matchGroup = exercise.muscleGroup.toLowerCase().includes(query);
-        const matchEquipment = exercise.equipment.toLowerCase().includes(query);
-        const matchDescription = exercise.description.toLowerCase().includes(query);
-        const matchTags = exercise.tags?.some((t) => t.toLowerCase().includes(query));
-        if (!matchName && !matchGroup && !matchEquipment && !matchDescription && !matchTags) {
-          return false;
-        }
-      }
-
-      return true;
+      return matchesExerciseSearch(exercise, searchQuery);
     });
   }, [state, selectedGroup, selectedTag, searchQuery]);
 

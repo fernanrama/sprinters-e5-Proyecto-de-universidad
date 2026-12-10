@@ -4,7 +4,6 @@ import type { Exercise } from "../../../shared/exercises";
 import { ApiError, listRoutines, loadActiveSession, loadCatalog, request, loadSchedules, scheduleRoutine, startTrainingSession, updateSchedule, deleteSchedule } from "./api";
 import { RoutineForm } from "./RoutineForm";
 import { RoutineDialog } from "./RoutineDialog";
-import { TrainingHistory } from "./TrainingHistory";
 import { trainingSessionRoute } from "./TrainingSession";
 import "./routine-workspace.css";
 
@@ -199,7 +198,6 @@ export function Routines({ route, focusHeading, onDirty, onSaving }: Props) {
     {hasActiveSession && <p>
       <a className="routine-action-link routine-primary" href={trainingSessionRoute} tabIndex={0}>Continuar sesión en curso</a>
     </p>}
-    <TrainingHistory />
     
     {/* Panel de Próximas Sesiones Mejorado (HU10) 
       Sergio Alejandro
