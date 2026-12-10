@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
 import type { PerformedSet } from "../../../shared/performedSets";
 import { sessionProgress, type CompletedTrainingSession, type SkipAction, type TrainingSession } from "../../../shared/trainingSessions";
 import { ApiError, completeTrainingSession, updateTrainingProgress } from "./api";
@@ -32,6 +32,8 @@ export function TrainingProgress({ initialSession, onFinished }: {
   const [manualRest, setManualRest] = useState(false);
   const [notice, setNotice] = useState("");
   const [advancing, setAdvancing] = useState(false);
+  const [saveUnresolved, setSaveUnresolved] = useState(false);
+  const saveUnresolvedRef = useRef(false);
   const [confirmingFinish, setConfirmingFinish] = useState(false);
   const [finishing, setFinishing] = useState(false);
   const [finishError, setFinishError] = useState<string | null>(null);
@@ -51,7 +53,8 @@ export function TrainingProgress({ initialSession, onFinished }: {
   const currentSeriesLabel = planned ? `Serie ${nextSetNumber} de ${currentItem.sets}`
     : extraRequested ? `Serie extra ${nextSetNumber}` : null;
 
-  useEffect(() => {
+  // Move focus with the committed transition, before the next keyboard action.
+  useLayoutEffect(() => {
     if (focusRequested.current) {
       focusRequested.current = false;
       currentHeading.current?.focus();
@@ -85,6 +88,15 @@ export function TrainingProgress({ initialSession, onFinished }: {
     setRest({ set, blocking: (currentItem.parameters?.restSeconds ?? 0) > 0 });
   }
 
+  function trackSave(unresolved: boolean) {
+    saveUnresolvedRef.current = unresolved;
+    setSaveUnresolved(unresolved);
+  }
+
+  function canFinish() {
+    return !saveUnresolvedRef.current && !advanceInFlight.current && !advanceError && !finishing;
+  }
+
   async function advance(action?: SkipAction) {
     if (advanceInFlight.current || advanceError?.conflict || (advanceError && advanceError.action !== action)) return;
     advanceInFlight.current = true;
@@ -103,10 +115,11 @@ export function TrainingProgress({ initialSession, onFinished }: {
       focusRequested.current = true;
       setSession(current => reconcileSnapshot(current, updated));
     } catch (reason) {
+      const conflict = reason instanceof ApiError && (reason.status === 409 || reason.status === 404);
       setAdvanceError({
-        message: reason instanceof ApiError && reason.status === 409
+        message: conflict
           ? reason.message : "No se pudo confirmar el avance. Vuelve a pulsar la misma acción.",
-        conflict: reason instanceof ApiError && reason.status === 409,
+        conflict,
         action,
       });
     } finally {
@@ -116,7 +129,7 @@ export function TrainingProgress({ initialSession, onFinished }: {
   }
 
   async function finishSession() {
-    if (finishing) return;
+    if (!canFinish()) return;
     setFinishing(true);
     setFinishError(null);
     try {
@@ -176,7 +189,7 @@ export function TrainingProgress({ initialSession, onFinished }: {
             <PerformedSetsTable item={item} sets={sets} skipped={skipped} onCorrected={replacePerformedSet} />
             {isCurrent && !resting && (planned || extraRequested) &&
               <PerformedSetForm key={nextSetNumber} item={item} sets={sets} sessionId={session.id}
-                setNumber={nextSetNumber} onSaved={recordSaved}
+                setNumber={nextSetNumber} onSaved={recordSaved} onSaveUnresolved={trackSave}
                 navigationPending={advancing || Boolean(advanceError)} skipButtons={planned && !manualRest ? skipButtons : undefined}
                 effortScale={effortScale} onEffortScaleChange={setEffortScale}
                 onCancel={extraRequested ? () => {
@@ -208,10 +221,15 @@ export function TrainingProgress({ initialSession, onFinished }: {
       })}
     </ol>
     <div className="routine-session-actions">
-      <button ref={finishRef} type="button" className="routine-primary" disabled={finishing}
-        onClick={() => { setFinishError(null); setConfirmingFinish(true); }}>
+      <button ref={finishRef} type="button" className="routine-primary"
+        aria-disabled={saveUnresolved || advancing || Boolean(advanceError) || finishing || undefined}
+        aria-describedby={saveUnresolved || advancing || advanceError ? `${progressLabel}-finish-wait` : undefined}
+        onClick={() => { if (canFinish()) { setFinishError(null); setConfirmingFinish(true); } }}>
         Finalizar Entrenamiento
       </button>
+      {(saveUnresolved || advancing || advanceError) && <p id={`${progressLabel}-finish-wait`}>
+        Resuelve el guardado o el avance pendiente antes de finalizar.
+      </p>}
     </div>
     {confirmingFinish && <RoutineDialog title="¿Finalizar entrenamiento?"
       description="Al cerrar se guardarán la fecha y las series registradas. Después no podrás añadir ni corregir series en esta sesión."

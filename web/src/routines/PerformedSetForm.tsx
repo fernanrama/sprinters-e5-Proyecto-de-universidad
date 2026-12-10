@@ -18,12 +18,12 @@ function describeFailure(reason: unknown, uncertain: boolean): string {
   const message = reason instanceof Error ? reason.message : "No se pudo guardar la serie.";
   if (uncertain) return `${message} No se ha podido confirmar el guardado. Reintenta con los mismos datos.`;
   return reason instanceof ApiError && reason.status === 404
-    ? `${message} Vuelve a Mis rutinas para iniciar una sesión.`
+    ? `${message} Recupera el progreso para ver el estado actual.`
     : `${message} La serie no se ha guardado.`;
 }
 
 // HU03 · SCRUM-124: formulario para registrar la serie que se acaba de hacer, bajo cada ejercicio.
-export function PerformedSetForm({ item, sets, sessionId, setNumber, onSaved, onCancel,
+export function PerformedSetForm({ item, sets, sessionId, setNumber, onSaved, onCancel, onSaveUnresolved,
   navigationPending, skipButtons, effortScale, onEffortScaleChange }: {
   item: SessionItem;
   sets: PerformedSet[];
@@ -31,6 +31,7 @@ export function PerformedSetForm({ item, sets, sessionId, setNumber, onSaved, on
   setNumber: number;
   onSaved: (set: PerformedSet, notice: string, recovered?: TrainingSession) => void;
   onCancel?: () => void;
+  onSaveUnresolved: (unresolved: boolean) => void;
   navigationPending: boolean;
   skipButtons?: (locked: boolean) => ReactNode;
   effortScale: EffortScale;
@@ -68,6 +69,7 @@ export function PerformedSetForm({ item, sets, sessionId, setNumber, onSaved, on
     setErrors({});
     setFailure(null);
     savingRef.current = true;
+    onSaveUnresolved(true);
     setSaving(true);
     const retry = pending.current !== null;
     const operation = pending.current ?? {
@@ -82,6 +84,7 @@ export function PerformedSetForm({ item, sets, sessionId, setNumber, onSaved, on
           set.id === operation.id && set.itemId === item.id && set.setNumber === setNumber);
         if (existing) {
           const effort = existing.rpe === undefined ? "" : `: ${formatRecordedEffort(existing.rpe)}`;
+          pending.current = null;
           onSaved(existing, `La serie ${setNumber} de ${item.exerciseName} ya se había guardado${effort}.`, session);
           return;
         }
@@ -89,11 +92,12 @@ export function PerformedSetForm({ item, sets, sessionId, setNumber, onSaved, on
       const saved = await recordPerformedSet({
         itemId: item.id, sessionId, setNumber, submissionId: operation.id, ...operation.values,
       }, AbortSignal.timeout(SET_SAVE_TIMEOUT_MS));
+      pending.current = null;
       onSaved(saved, `Serie ${saved.setNumber} de ${item.exerciseName} guardada: ${saved.repetitions} repeticiones, ` +
         `${saved.weightKg ? `${formatSetNumber(saved.weightKg)} kg` : "peso corporal"}` +
         `${saved.rpe === undefined ? "" : `, ${formatRecordedEffort(saved.rpe)}`}.`);
     } catch (reason) {
-      const changed = reason instanceof ApiError && reason.status === 409;
+      const changed = reason instanceof ApiError && (reason.status === 409 || reason.status === 404);
       const uncertain = !changed && (retry || isConnectionFailure(reason) ||
         (reason instanceof ApiError && (reason.status < 300 || reason.status >= 500)));
       pending.current = uncertain ? operation : null;
@@ -101,6 +105,7 @@ export function PerformedSetForm({ item, sets, sessionId, setNumber, onSaved, on
       setFailure(describeFailure(reason, uncertain));
     } finally {
       savingRef.current = false;
+      onSaveUnresolved(pending.current !== null);
       setSaving(false);
     }
   };

@@ -498,6 +498,39 @@ test("HU13: la API ordena el recorrido, confirma reintentos y recupera el ejerci
     Array.from({ length: a.sets + 1 }, (_, index) => index + 1));
 });
 
+test("HU13: guardar desde una sesión anterior devuelve un conflicto sin modificar la activa", async t => {
+  const { origin, original, recordSet } = await setupSession(t);
+  const post = (body: unknown) => ({
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  const start = (routineId: string) => fetch(`${origin}/sessions`, post({ routineId, guided: true }));
+  const [first, second] = original[0].items;
+  const otherRoutine = await fetch(`${origin}/routines`, post({ name: "Otra rutina", items: [second] }));
+  assert.equal(otherRoutine.status, 201);
+  const otherRoutineId = (await otherRoutine.json()).id;
+
+  const firstStarted = await start(original[0].id);
+  assert.equal(firstStarted.status, 201);
+  const previous = await firstStarted.json();
+  const complete = await fetch(`${origin}/sessions/active/complete`, post({ sessionId: previous.id }));
+  assert.equal(complete.status, 200);
+  const completed = await complete.json();
+
+  const secondStarted = await start(otherRoutineId);
+  assert.equal(secondStarted.status, 201);
+  const active = await secondStarted.json();
+  assert.deepEqual(active.routine.items.map(({ id }: { id: string }) => id), [second.id]);
+  const values = { itemId: first.id, setNumber: 1, submissionId: "1".repeat(32), repetitions: 8, weightKg: 20, rpe: 7 };
+  const stale = await recordSet({ ...values, sessionId: previous.id });
+  const currentWithWrongItem = await recordSet({ ...values, sessionId: active.id });
+
+  assert.deepEqual(await (await fetch(`${origin}/sessions/active`)).json(), active);
+  assert.deepEqual(await (await fetch(`${origin}/sessions/history`)).json(), [completed]);
+  assert.equal(currentWithWrongItem.status, 400, "un ejercicio incorrecto en la sesión actual sigue siendo un error de entrada");
+  assert.equal(stale.status, 409);
+  assert.deepEqual(await stale.json(), { error: "La sesión en curso ha cambiado." });
+});
+
 // HU14 · SCRUM-57: corregir una serie registrada.
 const putJson = (body: unknown) => ({
   method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
