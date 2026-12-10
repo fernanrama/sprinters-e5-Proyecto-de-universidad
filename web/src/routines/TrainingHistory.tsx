@@ -1,30 +1,12 @@
-import { useEffect, useState } from "react";
-import type { CompletedTrainingSession } from "../../../shared/trainingSessions";
-import { loadTrainingHistory } from "./api";
+import type { TrainingHistoryState } from "./useTrainingHistory";
 
-type State = { status: "loading" } | { status: "error" } | { status: "ready"; sessions: CompletedTrainingSession[] };
-
-export function TrainingHistory() {
-  const [state, setState] = useState<State>({ status: "loading" });
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    setState({ status: "loading" });
-    void loadTrainingHistory(controller.signal).then(sessions => {
-      if (!controller.signal.aborted) setState({ status: "ready", sessions });
-    }).catch(() => {
-      if (!controller.signal.aborted) setState({ status: "error" });
-    });
-    return () => controller.abort();
-  }, [attempt]);
-
+export function TrainingHistoryList({ state, retry }: { state: TrainingHistoryState; retry: () => void }) {
   return <section className="training-history" aria-labelledby="training-history-heading" aria-busy={state.status === "loading"}>
     <h2 id="training-history-heading">Entrenamientos realizados</h2>
     {state.status === "loading" && <p role="status">Cargando historial…</p>}
     {state.status === "error" && <div>
       <p role="alert">No hemos podido cargar el historial de entrenamientos.</p>
-      <button type="button" className="routine-secondary" onClick={() => setAttempt(value => value + 1)}>Volver a intentar</button>
+      <button type="button" className="routine-secondary" onClick={retry}>Volver a intentar</button>
     </div>}
     {state.status === "ready" && (state.sessions.length === 0
       ? <div className="training-history-empty">

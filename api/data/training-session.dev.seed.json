@@ -1,0 +1,212 @@
+{
+  "activeSession": null,
+  "completedSessions": [
+    {
+      "id": "demo-hu18-tecnica",
+      "startedAt": "2026-12-02T17:00:00.000Z",
+      "status": "completed",
+      "completedAt": "2026-12-02T17:30:00.000Z",
+      "routine": {
+        "id": "rutina-demo-hu18-tecnica",
+        "name": "Fuerza técnica",
+        "version": 1,
+        "items": [
+          {
+            "id": "hu18-tecnica-sentadilla",
+            "exerciseId": "sentadilla",
+            "exerciseName": "Sentadilla",
+            "sets": 3,
+            "repetitions": 5
+          },
+          {
+            "id": "hu18-tecnica-remo-mancuerna",
+            "exerciseId": "remo-mancuerna",
+            "exerciseName": "Remo con mancuerna",
+            "sets": 2,
+            "repetitions": 5
+          }
+        ]
+      },
+      "performedSets": [
+        {
+          "id": "hu18-tecnica-sentadilla-1",
+          "itemId": "hu18-tecnica-sentadilla",
+          "setNumber": 1,
+          "repetitions": 5,
+          "weightKg": 75,
+          "recordedAt": "2026-12-02T17:05:00.000Z"
+        },
+        {
+          "id": "hu18-tecnica-sentadilla-2",
+          "itemId": "hu18-tecnica-sentadilla",
+          "setNumber": 2,
+          "repetitions": 5,
+          "weightKg": 75,
+          "recordedAt": "2026-12-02T17:06:00.000Z"
+        },
+        {
+          "id": "hu18-tecnica-sentadilla-3",
+          "itemId": "hu18-tecnica-sentadilla",
+          "setNumber": 3,
+          "repetitions": 5,
+          "weightKg": 75,
+          "recordedAt": "2026-12-02T17:07:00.000Z"
+        },
+        {
+          "id": "hu18-tecnica-remo-mancuerna-1",
+          "itemId": "hu18-tecnica-remo-mancuerna",
+          "setNumber": 1,
+          "repetitions": 5,
+          "weightKg": 80,
+          "recordedAt": "2026-12-02T17:15:00.000Z"
+        },
+        {
+          "id": "hu18-tecnica-remo-mancuerna-2",
+          "itemId": "hu18-tecnica-remo-mancuerna",
+          "setNumber": 2,
+          "repetitions": 5,
+          "weightKg": 80,
+          "recordedAt": "2026-12-02T17:16:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "demo-hu18-volumen",
+      "startedAt": "2026-12-05T17:00:00.000Z",
+      "status": "completed",
+      "completedAt": "2026-12-05T17:30:00.000Z",
+      "routine": {
+        "id": "rutina-demo-hu18-volumen",
+        "name": "Fuerza y volumen",
+        "version": 1,
+        "items": [
+          {
+            "id": "hu18-volumen-sentadilla",
+            "exerciseId": "sentadilla",
+            "exerciseName": "Sentadilla",
+            "sets": 2,
+            "repetitions": 5
+          },
+          {
+            "id": "hu18-volumen-remo-mancuerna",
+            "exerciseId": "remo-mancuerna",
+            "exerciseName": "Remo con mancuerna",
+            "sets": 2,
+            "repetitions": 5
+          }
+        ]
+      },
+      "performedSets": [
+        {
+          "id": "hu18-volumen-sentadilla-1",
+          "itemId": "hu18-volumen-sentadilla",
+          "setNumber": 1,
+          "repetitions": 5,
+          "weightKg": 70,
+          "recordedAt": "2026-12-05T17:05:00.000Z"
+        },
+        {
+          "id": "hu18-volumen-sentadilla-2",
+          "itemId": "hu18-volumen-sentadilla",
+          "setNumber": 2,
+          "repetitions": 5,
+          "weightKg": 70,
+          "recordedAt": "2026-12-05T17:06:00.000Z"
+        },
+        {
+          "id": "hu18-volumen-remo-mancuerna-1",
+          "itemId": "hu18-volumen-remo-mancuerna",
+          "setNumber": 1,
+          "repetitions": 5,
+          "weightKg": 78,
+          "recordedAt": "2026-12-05T17:15:00.000Z"
+        },
+        {
+          "id": "hu18-volumen-remo-mancuerna-2",
+          "itemId": "hu18-volumen-remo-mancuerna",
+          "setNumber": 2,
+          "repetitions": 5,
+          "weightKg": 78,
+          "recordedAt": "2026-12-05T17:16:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "demo-hu18-progreso",
+      "startedAt": "2026-12-08T17:00:00.000Z",
+      "status": "completed",
+      "completedAt": "2026-12-08T17:30:00.000Z",
+      "routine": {
+        "id": "rutina-demo-hu18-progreso",
+        "name": "Progreso reciente",
+        "version": 1,
+        "items": [
+          {
+            "id": "hu18-progreso-sentadilla",
+            "exerciseId": "sentadilla",
+            "exerciseName": "Sentadilla",
+            "sets": 3,
+            "repetitions": 5
+          },
+          {
+            "id": "hu18-progreso-remo-mancuerna",
+            "exerciseId": "remo-mancuerna",
+            "exerciseName": "Remo con mancuerna",
+            "sets": 3,
+            "repetitions": 5
+          }
+        ]
+      },
+      "performedSets": [
+        {
+          "id": "hu18-progreso-sentadilla-1",
+          "itemId": "hu18-progreso-sentadilla",
+          "setNumber": 1,
+          "repetitions": 5,
+          "weightKg": 80,
+          "recordedAt": "2026-12-08T17:05:00.000Z"
+        },
+        {
+          "id": "hu18-progreso-sentadilla-2",
+          "itemId": "hu18-progreso-sentadilla",
+          "setNumber": 2,
+          "repetitions": 5,
+          "weightKg": 80,
+          "recordedAt": "2026-12-08T17:06:00.000Z"
+        },
+        {
+          "id": "hu18-progreso-sentadilla-3",
+          "itemId": "hu18-progreso-sentadilla",
+          "setNumber": 3,
+          "repetitions": 5,
+          "weightKg": 80,
+          "recordedAt": "2026-12-08T17:07:00.000Z"
+        },
+        {
+          "id": "hu18-progreso-remo-mancuerna-1",
+          "itemId": "hu18-progreso-remo-mancuerna",
+          "setNumber": 1,
+          "repetitions": 5,
+          "weightKg": 65,
+          "recordedAt": "2026-12-08T17:15:00.000Z"
+        },
+        {
+          "id": "hu18-progreso-remo-mancuerna-2",
+          "itemId": "hu18-progreso-remo-mancuerna",
+          "setNumber": 2,
+          "repetitions": 5,
+          "weightKg": 65,
+          "recordedAt": "2026-12-08T17:16:00.000Z"
+        },
+        {
+          "id": "hu18-progreso-remo-mancuerna-3",
+          "itemId": "hu18-progreso-remo-mancuerna",
+          "setNumber": 3,
+          "repetitions": 5,
+          "weightKg": 65,
+          "recordedAt": "2026-12-08T17:17:00.000Z"
+        }
+      ]
+    }
+  ]
+}

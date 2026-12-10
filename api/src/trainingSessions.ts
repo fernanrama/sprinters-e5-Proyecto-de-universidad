@@ -86,6 +86,7 @@ export function createTrainingSessionStore(file: URL) {
       const state = await readStore();
       const active = state.activeSession;
       if (!active) throw new RoutineError(404, "No hay ninguna sesión en curso.");
+      if (position && position.sessionId !== active.id) throw new RoutineError(409, "La sesión en curso ha cambiado.");
       const item = active.routine.items.find(item => item.id === input.itemId);
       if (!item) {
         throw new RoutineError(400, "El ejercicio no pertenece a la sesión en curso.");
@@ -95,7 +96,6 @@ export function createTrainingSessionStore(file: URL) {
       let currentItemId = active.currentItemId;
       let setNumber = performedSets.filter(existing => existing.itemId === input.itemId).length + 1;
       if (position) {
-        if (position.sessionId !== active.id) throw new RoutineError(409, "La sesión en curso ha cambiado.");
         const previous = performedSets.find(existing => existing.id === position.submissionId);
         if (previous?.itemId === input.itemId && previous.setNumber === position.setNumber) return previous;
         const { entries, currentIndex } = sessionProgress(active);
