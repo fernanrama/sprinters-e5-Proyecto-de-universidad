@@ -93,7 +93,8 @@ test("HU18: compara el mismo ejercicio en sesiones distintas, prioriza igual con
   await expect(strength).toContainText(/114\s*kg/);
   await expect(strength).toContainText(/95\s*kg\s*[×x]\s*6/);
   await expect(strength.locator('time[datetime="2026-11-29T12:00:00.000Z"]')).toBeVisible();
-  await expect(strength.locator('time[datetime="2026-11-28T12:00:00.000Z"]')).toBeVisible();
+  await expect(strength.locator('time[datetime="2026-11-22T12:00:00.000Z"]')).toBeVisible();
+  await expect(strength).toContainText(/140\s*kg/);
   await expect(workload).toContainText(/\+\s*75\s*kg de volumen en 3 series/i);
   await expect(workload).toContainText(/1[.\s]?200\s*kg/);
   await expect(workload).toContainText(/1[.\s]?125\s*kg/);
@@ -131,6 +132,36 @@ test("HU18: compara el mismo ejercicio en sesiones distintas, prioriza igual con
   await page.getByRole("link", { name: /Volver.*(?:marcas|comparaci[oó]n)/i }).click();
   await expect(workload).toContainText(/\+\s*75\s*kg de volumen en 3 series/i);
 });
+
+for (const [description, first, second, latest, referenceDay, expectedDelta] of [
+  ["the record is older", 100, 90, 95, "01", "−5"],
+  ["the latest session sets a record", 95, 90, 100, "05", "+10"],
+  ["the latest session ties the record", 100, 90, 100, "05", "+10"],
+] as const) {
+  test("HU18: compares record and recency when " + description, async ({ page }) => {
+    await mockHistory(page, [
+      completed(5, [{ exercise: bench, series: [[second, 1]] }]),
+      completed(1, [{ exercise: bench, series: [[first, 1]] }]),
+      completed(8, [{ exercise: bench, series: [[latest, 1]] }]),
+    ]);
+    await openMarks(page);
+    await selectExercise(page, bench.name);
+
+    const dates = (element: ReturnType<Page["locator"]>) =>
+      element.locator("time").evaluateAll(items => items.map(item => (item as HTMLTimeElement).dateTime.slice(8, 10)));
+    const strength = comparison(page, /Fuerza/);
+    await expect.poll(() => dates(strength)).toEqual(["08", referenceDay]);
+    await expect(strength).toContainText(expectedDelta + " kg de diferencia en el 1RM.");
+    await expect(strength.getByText(/Récord personal/)).toBeVisible();
+
+    const marks = page.getByRole("table", { name: "Historial de marcas" });
+    await expect.poll(() => dates(marks)).toEqual(["08", "05", "01"]);
+    await expect.poll(() => dates(marks.locator(".marks-record-row"))).toEqual([referenceDay === "01" ? "01" : "08"]);
+
+    const workload = comparison(page, "Tonelaje");
+    await expect.poll(() => dates(workload)).toEqual(["08", "05"]);
+  });
+}
 
 test("HU18: separa total y media por serie cuando el conteo cambia, también en móvil", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Exercise } from "../../../shared/exercises";
-import { matchesExerciseMarksSearch } from "../exercises/exerciseSearch";
+import { exerciseGroupOrder, getExerciseGroup } from "../exercises/exerciseGroups";
+import { matchesExerciseSearch } from "../exercises/exerciseSearch";
 import { ExerciseMarkResults } from "./ExerciseMarkResults";
 import { loadCatalog } from "./api";
 import { marksForExercise, trainingHistoryRoute } from "./historyRoutes";
@@ -12,39 +13,13 @@ type CatalogState = { status: "loading" } | { status: "error" } | { status: "rea
 
 const basicExerciseIds = new Set(["sentadilla", "remo-mancuerna", "press-banca", "peso-muerto"]);
 
-const pickerGroupOrder = ["Pecho", "Espalda", "Brazos", "Hombros", "Piernas y glúteos", "Core", "Otros"] as const;
-
-function pickerGroup(exercise: Exercise): typeof pickerGroupOrder[number] {
-  switch (exercise.muscleGroup) {
-    case "Pecho":
-    case "Pecho y Tríceps":
-      return "Pecho";
-    case "Espalda":
-    case "Espalda y Brazos":
-      return "Espalda";
-    case "Brazos":
-      return "Brazos";
-    case "Hombros":
-      return "Hombros";
-    case "Piernas":
-    case "Glúteos":
-    case "Piernas y Glúteos":
-    case "Piernas y Espalda":
-      return "Piernas y glúteos";
-    case "Core":
-      return "Core";
-    default:
-      return "Otros";
-  }
-}
-
 function getPickerGroups(exercises: Exercise[]) {
   const shortcuts: Exercise[] = [];
-  const groups = new Map(pickerGroupOrder.map(group => [group, [] as Exercise[]]));
+  const groups = new Map(exerciseGroupOrder.map(group => [group, [] as Exercise[]]));
 
   for (const exercise of exercises) {
     if (basicExerciseIds.has(exercise.id)) shortcuts.push(exercise);
-    else groups.get(pickerGroup(exercise))?.push(exercise);
+    else groups.get(getExerciseGroup(exercise))?.push(exercise);
   }
 
   return { shortcuts, groups: [...groups].filter(([, entries]) => entries.length > 0) };
@@ -70,7 +45,7 @@ export function ExerciseMarksPage({ exerciseId, history, retryHistory, focusOnNa
   const choicesOpen = !selected || showChoices;
   const query = search.trim();
   const matches = catalog.status === "ready" && query
-    ? catalog.exercises.filter(exercise => matchesExerciseMarksSearch(exercise, query)) : [];
+    ? catalog.exercises.filter(exercise => matchesExerciseSearch(exercise, query)) : [];
   const picker = useMemo(() => catalog.status === "ready" ? getPickerGroups(catalog.exercises) : null, [catalog]);
 
   useEffect(() => {

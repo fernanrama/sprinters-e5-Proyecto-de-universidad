@@ -83,6 +83,7 @@ export function ExerciseMarkResults({ sessions, exerciseId, exerciseName }: {
   useEffect(() => { if (visible > chunk) nextRow.current?.focus(); }, [visible]);
 
   if (!marks.length) return <p role="status">Aún no tienes registros de {exerciseName}.</p>;
+  const latestIsRecord = Boolean(personalBest && personalBest.sessionId === strengthLatest?.sessionId);
   const strengthDelta = strengthLatest && strengthReference
     ? change(strengthLatest.strength.estimatedKg - strengthReference.strength.estimatedKg) : undefined;
   const differentCount = Boolean(tonnageLatest && tonnageReference && tonnageLatest.sets.length !== tonnageReference.sets.length);
@@ -102,9 +103,9 @@ export function ExerciseMarkResults({ sessions, exerciseId, exerciseName }: {
           <p>Se usa el peso real si hiciste una repetición. De 2 a 10 se estima con Epley.</p>
           {!strengthLatest ? <p>No disponible. No hay series de 1 a 10 repeticiones con carga externa registrada.</p> : <>
             <dl className="marks-summary">
-              <dt>Sesión reciente <SessionDate mark={strengthLatest} /></dt>
+              <dt>Sesión reciente{latestIsRecord && " (Récord personal)"} <SessionDate mark={strengthLatest} /></dt>
               <dd><Strength mark={strengthLatest} /></dd>
-              {strengthReference && <><dt>Referencia <SessionDate mark={strengthReference} /></dt>
+              {strengthReference && <><dt>{latestIsRecord ? "Sesión anterior" : "Récord personal"} <SessionDate mark={strengthReference} /></dt>
                 <dd><Strength mark={strengthReference} /></dd></>}
             </dl>
             <p className="marks-difference">{strengthDelta === undefined ? "Solo hay una sesión con 1RM calculable."
