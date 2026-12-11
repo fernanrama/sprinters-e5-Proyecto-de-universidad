@@ -2,19 +2,23 @@ import type { RoutineItem } from "../../../shared/routines";
 import { useId } from "react";
 import type { Exercise } from "../../../shared/exercises";
 import { ExerciseImage } from "../exercises/ExerciseImage";
+import { formatLatestMarkSummary, formatMarkDate, type LatestExerciseMark } from "./previousMark";
+import type { TrainingHistoryState } from "./useTrainingHistory";
 
 type Props = {
   item: RoutineItem;
   exercise?: Exercise;
   index: number;
   count: number;
+  historyStatus: TrainingHistoryState["status"];
+  previousMark: LatestExerciseMark | null;
   onElement: (element: HTMLLIElement | null) => void;
   onMove: (index: number, direction: "up" | "down") => void;
   onRemove: (id: string, name: string) => void;
   onUpdate: (id: string, field: "sets" | "repetitions", value: number) => void;
 };
 
-export function RoutineItemRow({ item, exercise, index, count, onElement, onMove, onRemove, onUpdate }: Props) {
+export function RoutineItemRow({ item, exercise, index, count, historyStatus, previousMark, onElement, onMove, onRemove, onUpdate }: Props) {
   const name = exercise?.name ?? item.exerciseId;
   const identity = `${name}, posición ${index + 1}`;
   const hintId = useId();
@@ -28,6 +32,13 @@ export function RoutineItemRow({ item, exercise, index, count, onElement, onMove
       {!!exercise?.tags?.length && <ul className="routine-item-tags" aria-label={`Etiquetas de ${identity}`}>
         {exercise.tags.map(tag => <li key={tag}>{tag}</li>)}
       </ul>}
+      <p className={`routine-previous-mark${historyStatus === "ready" && !previousMark ? " routine-previous-mark--empty" : ""}`}>
+        {historyStatus === "loading" ? <><strong>Última marca:</strong> consultando…</>
+          : historyStatus === "error" ? <><strong>Última marca:</strong> no disponible ahora</>
+            : previousMark ? <><strong>Última marca</strong> (<time dateTime={previousMark.completedAt}>{formatMarkDate(previousMark.completedAt)}</time>):{" "}
+              <span>{formatLatestMarkSummary(previousMark)}</span></>
+              : <><strong>Última marca:</strong> sin registros previos</>}
+      </p>
       <div className="routine-inline-parameters">
         <label>Series
           <input name={`${item.id}-sets`} type="number" min="1" step="1" value={item.sets || ""} aria-label={`Series de ${identity}`}

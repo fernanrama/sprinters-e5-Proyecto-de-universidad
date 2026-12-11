@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { Routine, RoutineItem } from "../../../shared/routines";
 import type { Exercise } from "../../../shared/exercises";
 import { request } from "./api";
@@ -6,6 +6,8 @@ import { removeRoutineItem } from "./routineDraft";
 import { ExerciseImage } from "../exercises/ExerciseImage";
 import { RoutineItemRow } from "./RoutineItemRow";
 import { RoutineDialog } from "./RoutineDialog";
+import { useTrainingHistory } from "./useTrainingHistory";
+import { formatLatestMarkSummary, formatMarkDate, latestExerciseMark } from "./previousMark";
 
 type Props = {
   initialRoutine: Routine | null;
@@ -38,6 +40,14 @@ export function RoutineForm({ initialRoutine, exercises, onSave, onCancel, onDir
   const dirty = name !== (initialRoutine?.name ?? "") || JSON.stringify(items) !== JSON.stringify(initialRoutine?.items ?? []);
   const selectedExercise = exercises.find(exercise => exercise.id === exerciseId);
   const exerciseById = new Map(exercises.map(exercise => [exercise.id, exercise]));
+  const { state: historyState, retry: retryHistory } = useTrainingHistory();
+  const latestMarks = useMemo(() => {
+    if (historyState.status !== "ready") return new Map<string, ReturnType<typeof latestExerciseMark>>();
+    const ids = new Set(items.map(item => item.exerciseId));
+    if (exerciseId) ids.add(exerciseId);
+    return new Map(Array.from(ids, exId => [exId, latestExerciseMark(historyState.sessions, exId)]));
+  }, [historyState, items, exerciseId]);
+  const selectedPreviousMark = selectedExercise ? latestMarks.get(selectedExercise.id) ?? null : null;
 
   useEffect(() => { onDirty(dirty); }, [dirty, onDirty]);
   useEffect(() => { headingRef.current?.focus(); }, []);
@@ -162,7 +172,16 @@ export function RoutineForm({ initialRoutine, exercises, onSave, onCancel, onDir
               </select>
               {selectedExercise ? <figure className="exercise-selection-preview">
                 <ExerciseImage exercise={selectedExercise} variant="preview" loading="eager" decorative />
-                <figcaption><strong>{selectedExercise.name}</strong><p>{selectedExercise.equipment}</p></figcaption>
+                <figcaption>
+                  <strong>{selectedExercise.name}</strong>
+                  <p>{selectedExercise.equipment}</p>
+                  {historyState.status === "ready" && (selectedPreviousMark ? <p className="routine-previous-mark routine-previous-mark--preview">
+                    <strong>Última marca</strong> (<time dateTime={selectedPreviousMark.completedAt}>{formatMarkDate(selectedPreviousMark.completedAt)}</time>):{" "}
+                    <span>{formatLatestMarkSummary(selectedPreviousMark)}</span>
+                  </p> : <p className="routine-previous-mark routine-previous-mark--empty routine-previous-mark--preview">
+                    <strong>Última marca:</strong> sin registros previos
+                  </p>)}
+                </figcaption>
               </figure> : <p className="routine-picker-hint">{exercises.length ? "Selecciona un ejercicio para ver su imagen antes de añadirlo." : "El catálogo está vacío. Puedes editar o quitar los ejercicios que ya tienes."}</p>}
             </div>
             <div className="routine-add-parameters">
@@ -192,9 +211,15 @@ export function RoutineForm({ initialRoutine, exercises, onSave, onCancel, onDir
             <div className="routine-draft-heading"><h2 ref={draftHeadingRef} tabIndex={-1} id={`${id}-draft-title`}>Tu rutina</h2><p>{items.length} {items.length === 1 ? "ejercicio" : "ejercicios"}</p>
               <button type="button" className="routine-mobile-shortcut routine-secondary" onClick={() => focusField("exercise")}>Añadir ejercicio</button>
             </div>
+            {historyState.status === "error" && <div className="routine-marks-notice">
+              <p>No se han podido consultar las marcas anteriores. Puedes seguir editando la rutina.</p>
+              <button type="button" className="routine-secondary" onClick={retryHistory}>Reintentar marcas</button>
+            </div>}
             <ol aria-label="Ejercicios de la rutina" className="routine-form-items">
               {items.map((item, index) => <RoutineItemRow key={item.id} item={item} exercise={exerciseById.get(item.exerciseId)}
-                index={index} count={items.length} onMove={moveItem} onRemove={removeItem} onUpdate={updateItem}
+                index={index} count={items.length} historyStatus={historyState.status}
+                previousMark={latestMarks.get(item.exerciseId) ?? null}
+                onMove={moveItem} onRemove={removeItem} onUpdate={updateItem}
                 onElement={element => { if (element) rows.current.set(item.id, element); else rows.current.delete(item.id); }} />)}
             </ol>
             {items.length === 0 && <p className="routine-empty-notice">{initialRoutine?.items.length
