@@ -57,6 +57,7 @@
 .routine-add-parameters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; margin-top: 20px; }
 .routines-workspace .routine-add-parameters label { display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; }
 .routine-add-parameters label span { display: contents; }
+.routine-add-target-weight { grid-column: 1 / -1; }
 .routine-field-hint { margin: 12px 0 20px; font-size: 14px; line-height: 1.6; color: var(--color-muted); }
 .routines-workspace .routine-add-button { width: 100%; }
 .routines-workspace .routine-mobile-shortcut { display: none; }
@@ -79,6 +80,7 @@
 .routine-marks-notice p { margin: 0; color: var(--color-muted); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
 .routines-workspace .routine-inline-parameters { display: flex; flex-wrap: wrap; gap: 12px; }
 .routines-workspace .routine-inline-parameters label { flex: 1 1 90px; max-width: 132px; }
+.routines-workspace .routine-inline-parameters .inline-target-weight { flex: 1 1 140px; max-width: 176px; }
 .routines-workspace .routine-inline-parameters input { margin-top: 6px; text-align: left; font-variant-numeric: tabular-nums; }
 .routine-item-parameters { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 4px 0 0; color: var(--color-muted); font-size: 14px; font-variant-numeric: tabular-nums; }
 .routines-workspace .routine-item-controls { grid-column: 2; display: flex; flex-wrap: wrap; gap: 8px; }

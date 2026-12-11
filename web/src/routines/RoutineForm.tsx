@@ -1,8 +1,9 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { Routine, RoutineItem } from "../../../shared/routines";
 import type { Exercise } from "../../../shared/exercises";
+import { isValidSetValue, PERFORMED_SET_LIMITS } from "../../../shared/performedSets";
 import { request } from "./api";
-import { removeRoutineItem } from "./routineDraft";
+import { removeRoutineItem, updateRoutineItemTargetWeight } from "./routineDraft";
 import { ExerciseImage } from "../exercises/ExerciseImage";
 import { RoutineItemRow } from "./RoutineItemRow";
 import { RoutineDialog } from "./RoutineDialog";
@@ -17,7 +18,7 @@ type Props = {
   onDirty: (dirty: boolean) => void;
   onSaving: (saving: boolean) => void;
 };
-type Field = "name" | "exercise" | "sets" | "reps" | "rest" | "rir";
+type Field = "name" | "exercise" | "sets" | "reps" | "rest" | "rir" | "targetWeightKg";
 
 export function RoutineForm({ initialRoutine, exercises, onSave, onCancel, onDirty, onSaving }: Props) {
   const [name, setName] = useState(initialRoutine?.name ?? "");
@@ -27,6 +28,7 @@ export function RoutineForm({ initialRoutine, exercises, onSave, onCancel, onDir
   const [reps, setReps] = useState(0);
   const [rest, setRest] = useState(0);
   const [rir, setRir] = useState<number | "">(0);
+  const [targetWeightKg, setTargetWeightKg] = useState<number | "">("");
   const [error, setError] = useState<{ message: string; field?: Field } | null>(null);
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
@@ -62,7 +64,7 @@ export function RoutineForm({ initialRoutine, exercises, onSave, onCancel, onDir
     "aria-describedby": error?.field === field ? `${id}-error` : undefined,
   });
   const selectExercise = (value: string) => {
-    setExerciseId(value); setSets(0); setReps(0); setRest(0); setRir(0); setError(null);
+    setExerciseId(value); setSets(0); setReps(0); setRest(0); setRir(0); setTargetWeightKg(""); setError(null);
   };
   const cancel = () => {
     if (savingRef.current) return;
@@ -98,6 +100,9 @@ export function RoutineForm({ initialRoutine, exercises, onSave, onCancel, onDir
   const updateItem = (itemId: string, field: "sets" | "repetitions", value: number) => {
     if (!savingRef.current) setItems(current => current.map(item => item.id === itemId ? { ...item, [field]: value } : item));
   };
+  const updateItemTargetWeight = (itemId: string, value: number | undefined) => {
+    if (!savingRef.current) setItems(current => updateRoutineItemTargetWeight(current, itemId, value));
+  };
   const addItem = () => {
     if (savingRef.current) return;
     if (!exerciseId) return reportError("Por favor, selecciona un ejercicio de la lista.", "exercise");
@@ -106,9 +111,16 @@ export function RoutineForm({ initialRoutine, exercises, onSave, onCancel, onDir
     if (!Number.isSafeInteger(reps) || reps <= 0) return reportError("Las repeticiones deben ser un número entero mayor que 0.", "reps");
     if (!Number.isFinite(rest) || rest < 0) return reportError("El descanso debe ser un número mayor o igual que 0.", "rest");
     if (typeof rir === "number" && (!Number.isFinite(rir) || rir < 0)) return reportError("El RIR debe ser un número mayor o igual que 0.", "rir");
+    if (targetWeightKg !== "" && !isValidSetValue("weightKg", targetWeightKg)) {
+      return reportError("El peso objetivo debe estar entre 0 y 500 kg en pasos de 0,5 kg.", "targetWeightKg");
+    }
     setItems(current => [...current, {
       id: crypto.randomUUID(), exerciseId, sets, repetitions: reps,
-      parameters: { restSeconds: rest, ...(rir !== "" ? { rir } : {}) },
+      parameters: {
+        restSeconds: rest,
+        ...(rir !== "" ? { rir } : {}),
+        ...(targetWeightKg !== "" ? { targetWeightKg } : {}),
+      },
     }]);
     setNotice(`${selectedExercise?.name ?? exerciseId} añadido a la posición ${items.length + 1}.`);
     selectExercise("");
@@ -121,6 +133,11 @@ export function RoutineForm({ initialRoutine, exercises, onSave, onCancel, onDir
     if (new Set(items.map(item => item.exerciseId)).size !== items.length) return reportError("Hay ejercicios repetidos en esta rutina antigua. Quita las entradas repetidas antes de guardar.");
     if (items.some(item => !Number.isSafeInteger(item.sets) || item.sets <= 0 || !Number.isSafeInteger(item.repetitions) || item.repetitions <= 0)) {
       reportError("Revisa las series y repeticiones de tu rutina: deben ser números enteros mayores que 0.");
+      requestAnimationFrame(() => formRef.current?.querySelector<HTMLInputElement>('.routine-form-item input[aria-invalid="true"]')?.focus());
+      return;
+    }
+    if (items.some(item => item.parameters?.targetWeightKg !== undefined && !isValidSetValue("weightKg", item.parameters.targetWeightKg))) {
+      reportError("Revisa el peso objetivo de tu rutina: debe estar entre 0 y 500 kg en pasos de 0,5 kg.");
       requestAnimationFrame(() => formRef.current?.querySelector<HTMLInputElement>('.routine-form-item input[aria-invalid="true"]')?.focus());
       return;
     }
@@ -201,8 +218,18 @@ export function RoutineForm({ initialRoutine, exercises, onSave, onCancel, onDir
                 <input id={`${id}-rir`} name="rir" type="number" min="0" step="any" value={rir} {...fieldError("rir")}
                   onChange={event => setRir(event.target.value === "" ? "" : Number(event.target.value))} />
               </label>
+              <label htmlFor={`${id}-target-weight`} className="routine-add-target-weight">Peso objetivo (kg) <span>(opcional)</span>
+                <input id={`${id}-target-weight`} name="targetWeightKg" type="number"
+                  min={PERFORMED_SET_LIMITS.weightKg.min} max={PERFORMED_SET_LIMITS.weightKg.max} step={PERFORMED_SET_LIMITS.weightKg.step}
+                  value={targetWeightKg === "" || Number.isNaN(targetWeightKg) ? "" : targetWeightKg}
+                  placeholder="Ej: 60" {...fieldError("targetWeightKg")}
+                  onChange={event => {
+                    const raw = event.target.value;
+                    setTargetWeightKg(raw === "" ? (event.target.validity.badInput ? Number.NaN : "") : Number(raw));
+                  }} />
+              </label>
             </div>
-            <p className="routine-field-hint">Descanso en segundos. RIR: repeticiones en reserva; 0 es un valor válido.</p>
+            <p className="routine-field-hint">Descanso en segundos. RIR: repeticiones en reserva (0 es válido). Peso objetivo: de 0 a 500 kg en pasos de 0,5 kg.</p>
             <button type="button" className="routine-primary routine-add-button" disabled={!exercises.length} onClick={addItem}>+ Añadir</button>
             {!!items.length && <button type="button" className="routine-mobile-shortcut routine-secondary"
               onClick={() => draftHeadingRef.current?.focus()}>Ver ejercicios añadidos</button>}
@@ -219,7 +246,7 @@ export function RoutineForm({ initialRoutine, exercises, onSave, onCancel, onDir
               {items.map((item, index) => <RoutineItemRow key={item.id} item={item} exercise={exerciseById.get(item.exerciseId)}
                 index={index} count={items.length} historyStatus={historyState.status}
                 previousMark={latestMarks.get(item.exerciseId) ?? null}
-                onMove={moveItem} onRemove={removeItem} onUpdate={updateItem}
+                onMove={moveItem} onRemove={removeItem} onUpdate={updateItem} onUpdateTargetWeight={updateItemTargetWeight}
                 onElement={element => { if (element) rows.current.set(item.id, element); else rows.current.delete(item.id); }} />)}
             </ol>
             {items.length === 0 && <p className="routine-empty-notice">{initialRoutine?.items.length
