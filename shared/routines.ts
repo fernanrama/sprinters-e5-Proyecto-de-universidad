@@ -1,3 +1,5 @@
+import { isValidSetValue } from "./performedSets.js";
+
 export type RoutineItem = {
   id: string;
   exerciseId: string;
@@ -6,6 +8,7 @@ export type RoutineItem = {
   parameters?: {
     restSeconds?: number;
     rir?: number;
+    targetWeightKg?: number;
     [key: string]: unknown;
   };
 };
@@ -48,8 +51,10 @@ function isItem(value: unknown): value is RoutineItem {
     !Number.isSafeInteger(value.repetitions) || (value.repetitions as number) <= 0) return false;
   if (value.parameters === undefined) return true;
   if (!record(value.parameters)) return false;
-  return Object.entries(value.parameters).every(([key, parameter]) =>
-    ["restSeconds", "rir"].includes(key) && typeof parameter === "number" && Number.isFinite(parameter) && parameter >= 0);
+  return Object.entries(value.parameters).every(([key, parameter]) => {
+    if (key === "targetWeightKg") return isValidSetValue("weightKg", parameter);
+    return ["restSeconds", "rir"].includes(key) && typeof parameter === "number" && Number.isFinite(parameter) && parameter >= 0;
+  });
 }
 
 function validItems(value: unknown): value is RoutineItem[] {

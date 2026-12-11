@@ -670,3 +670,58 @@ test("HU14: la corrección rechaza valores no válidos, series inexistentes o si
   assert.equal(after.setNumber, set.setNumber, "no permite cambiar el número de serie");
   assert.deepEqual((await (await fetch(`${origin}/sessions/active`)).json()).performedSets.length, before.performedSets.length);
 });
+
+test("HU21 · SCRUM-159/160/161: guarda, recupera tras reiniciar y valida el peso objetivo previsto", async (t) => {
+  const { origin, original, put, routinesFile, stop, serve } = await setup(t);
+  const [first, second] = original[0].items;
+  const updatedItems = [
+    { ...first, parameters: { ...first.parameters, targetWeightKg: 82.5 } },
+    { ...second, parameters: { ...second.parameters, targetWeightKg: 0 } },
+  ];
+
+  const savedResponse = await put({ ...original[0], items: updatedItems });
+  assert.equal(savedResponse.status, 200);
+  const saved = await savedResponse.json();
+  assert.equal(saved.version, 2);
+  assert.equal(saved.items[0].parameters.targetWeightKg, 82.5);
+  assert.equal(saved.items[0].parameters.restSeconds, 90);
+  assert.equal(saved.items[0].parameters.rir, 2);
+  assert.equal(saved.items[1].parameters.targetWeightKg, 0);
+
+  await stop();
+  const restarted = await serve();
+  const reopened = await (await fetch(`${restarted.origin}/routines/${saved.id}`)).json();
+  assert.deepEqual(reopened, saved);
+
+  const beforeInvalid = await readFile(routinesFile, "utf8");
+  for (const invalidWeight of [-0.5, 500.5, 62.3, "80", null]) {
+    const response = await fetch(`${restarted.origin}/routines/${saved.id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ...saved,
+        items: [
+          { ...saved.items[0], parameters: { ...saved.items[0].parameters, targetWeightKg: invalidWeight } },
+          saved.items[1],
+        ],
+      }),
+    });
+    assert.equal(response.status, 400, `debe rechazar ${JSON.stringify(invalidWeight)}`);
+  }
+  assert.equal(await readFile(routinesFile, "utf8"), beforeInvalid);
+
+  const { targetWeightKg: _removed, ...restFirst } = saved.items[0].parameters;
+  const clearedResponse = await fetch(`${restarted.origin}/routines/${saved.id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      ...saved,
+      items: [{ ...saved.items[0], parameters: restFirst }, saved.items[1]],
+    }),
+  });
+  assert.equal(clearedResponse.status, 200);
+  const cleared = await clearedResponse.json();
+  assert.equal("targetWeightKg" in cleared.items[0].parameters, false);
+  assert.equal(cleared.items[0].parameters.restSeconds, 90);
+  assert.equal(cleared.items[1].parameters.targetWeightKg, 0);
+});
