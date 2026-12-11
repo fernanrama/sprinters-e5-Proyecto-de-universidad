@@ -177,7 +177,7 @@ export function Routines({ route, focusHeading, onDirty, onSaving }: Props) {
   };
 
   if ((creating || editing) && data.status === "ready") return <main id="page-content" className="page-content routines-workspace" tabIndex={-1}>
-    <RoutineForm initialRoutine={editing} exercises={data.exercises} onSave={saved} onCancel={leaveEditor} onDirty={onDirty} onSaving={onSaving} />
+    <RoutineForm key={editing ? `${editing.id}-${editing.version}` : "create"} initialRoutine={editing} exercises={data.exercises} onSave={saved} onCancel={leaveEditor} onDirty={onDirty} onSaving={onSaving} />
   </main>;
 
   const upcomingSchedules = data.status === "ready" ? data.schedules

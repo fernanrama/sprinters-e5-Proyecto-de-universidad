@@ -6,6 +6,7 @@ import { PerformedSetForm } from "./PerformedSetForm";
 import { PerformedSetsTable } from "./PerformedSetsTable";
 import { RestTimer } from "./RestTimer";
 import { RoutineDialog } from "./RoutineDialog";
+import { formatMarkWeight } from "./previousMark";
 import type { EffortScale } from "./setValidation";
 
 function reconcileSnapshot(current: TrainingSession, incoming: TrainingSession): TrainingSession {
@@ -186,6 +187,7 @@ export function TrainingProgress({ initialSession, onFinished }: {
               {" · "}{pending} {pending === 1 ? "pendiente" : "pendientes"}</p>
             {index >= currentIndex && item.parameters?.restSeconds !== undefined && <p>Descanso: {item.parameters.restSeconds} s</p>}
             {item.parameters?.rir !== undefined && <p>RIR previsto: {item.parameters.rir}</p>}
+            {item.parameters?.targetWeightKg !== undefined && <p>Peso objetivo: {formatMarkWeight(item.parameters.targetWeightKg)}</p>}
             <PerformedSetsTable item={item} sets={sets} skipped={skipped} onCorrected={replacePerformedSet} />
             {isCurrent && !resting && (planned || extraRequested) &&
               <PerformedSetForm key={nextSetNumber} item={item} sets={sets} sessionId={session.id}
