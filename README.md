@@ -357,7 +357,7 @@ La API inicializa las rutinas desde `api/data/routines.seed.json`. Con `npm star
 
 API de rutinas: `GET /api/routines`, `GET /api/routines/:id`, `POST /api/routines`, `PUT /api/routines/:id` y `DELETE /api/routines/:id`. POST recibe nombre e items y devuelve 201; DELETE devuelve 204. PUT recibe nombre, versión e items y devuelve la versión incrementada; responde 409 ante una versión desactualizada. Las rutas tienen también alias sin `/api`.
 
-Cada ejercicio puede aparecer una única vez en una rutina. Series y repeticiones son enteros positivos; los parámetros opcionales `restSeconds` y `rir` son números finitos no negativos. Cero se conserva como valor distinto de ausencia. POST y PUT comparten validación; POST, PUT y DELETE se serializan por archivo dentro de un proceso Node y guardan mediante sustitución atómica. La API admite listas vacías; la interfaz exige al menos un ejercicio al crear. Las rutinas antiguas con duplicados se pueden abrir para corregirlas.
+Cada ejercicio puede aparecer una única vez en una rutina. Series y repeticiones son enteros positivos; los parámetros opcionales `restSeconds` y `rir` son números finitos no negativos, y `targetWeightKg` admite un peso objetivo entre 0 y 500 kg en pasos de 0,5 kg. Cero se conserva como valor distinto de ausencia. POST y PUT comparten validación; POST, PUT y DELETE se serializan por archivo dentro de un proceso Node y guardan mediante sustitución atómica. La API admite listas vacías; la interfaz exige al menos un ejercicio al crear. Las rutinas antiguas con duplicados se pueden abrir para corregirlas.
 
 Crear y editar comparten `RoutineForm`. El select permite añadir un ejercicio cada vez con preview; no incorpora la búsqueda y selección múltiple del antiguo selector. Recargar vuelve al listado y requiere abrir de nuevo la rutina: no se ofrecen enlaces directos estables al editor.
 
@@ -376,3 +376,9 @@ al menos un ejercicio, como en el formulario existente.
 versión guardada. Durante el guardado se bloquea el formulario; si falla, el borrador
 se mantiene para poder reintentar. Orden y parámetros de las entradas restantes
 se conservan. La eliminación individual y las mejoras UX posteriores están integradas en `main`; su aceptación y estado Jira deben consultarse en las evidencias del equipo.
+
+### Ajustar manualmente las cargas previstas (HU21 · SCRUM-64)
+
+Al abrir una rutina en **Mis Rutinas** (**Editar** o **Crear Nueva Rutina**), el editor consulta el historial de sesiones finalizadas (`GET /api/sessions/history`) sin bloquear la edición y muestra la **última marca registrada** junto al objetivo de cada ejercicio (o indica que no hay registros previos).
+
+Cada ejercicio permite definir o modificar el **Peso objetivo (kg)** (`parameters.targetWeightKg`, de 0 a 500 kg en pasos de 0,5 kg; 0 kg representa peso corporal) junto a las series y repeticiones. Al guardar (`PUT /api/routines/:id` o `POST /api/routines`), el objetivo actualizado queda persistido en la rutina, se recupera al volver a abrirla y se muestra y propone en la primera serie al iniciar una sesión futura.

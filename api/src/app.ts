@@ -83,7 +83,7 @@ export function createApp(options: {
   });
   
   router.put("/routines/:id", async (request, response) => {
-    if (!isRoutineUpdate(request.body)) throw new RoutineError(400, "Los datos no son válidos. Revisa series, repeticiones y duplicados.");
+    if (!isRoutineUpdate(request.body)) throw new RoutineError(400, "Los datos no son válidos. Revisa series, repeticiones, peso objetivo y duplicados.");
     const catalog: unknown = JSON.parse(await readFile(catalogFile, "utf8"));
     const ids = new Set((catalog as Exercise[]).map(e => e.id));
     if (request.body.items.some((item: any) => !ids.has(item.exerciseId))) throw new RoutineError(400, "Uno de los ejercicios no está disponible.");

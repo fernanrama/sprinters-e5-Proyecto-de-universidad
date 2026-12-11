@@ -41,10 +41,14 @@ export function PerformedSetForm({ item, sets, sessionId, setNumber, onSaved, on
   const last = sets.at(-1);
   const effortRequired = item.parameters?.rir !== undefined;
   const lastEffort = last?.rpe === undefined ? "" : formatSetNumber(last.rpe);
-  // Se proponen las repeticiones previstas y el peso/RPE de la serie anterior para registrar más rápido.
+  // Se proponen las repeticiones previstas y el peso de la serie anterior o el peso objetivo de la rutina.
   const [draft, setDraft] = useState<SetDraft>(() => ({
     repetitions: String(item.repetitions),
-    weightKg: last ? formatSetNumber(last.weightKg) : "",
+    weightKg: last
+      ? formatSetNumber(last.weightKg)
+      : item.parameters?.targetWeightKg !== undefined
+        ? formatSetNumber(item.parameters.targetWeightKg)
+        : "",
     rpe: effortScale === "RIR" ? switchEffortScale(lastEffort, "RPE") : lastEffort,
   }));
   const [errors, setErrors] = useState<SetErrors>({});
